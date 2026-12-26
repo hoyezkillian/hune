@@ -420,17 +420,22 @@ const obsAsks: Reader = (raw, ctx) => {
   }
 
   // Le défi montré aux viewers : « ajoute une mort », « boss battu : Malenia », « nouvelle tentative »
-  const toChallenge = String.raw`(?:\s+(?:à|au|dans|sur|to|in)\s+(?:mon|le|my|the)\s+(?:d[ée]fi|challenge))?`
+  const toChallenge = String.raw`(?:\s+(?:au|(?:à|dans|sur|de|to|in|from)\s+(?:mon|le|my|the))\s+(?:d[ée]fi|challenge))?`
   const inChallenge = /\b(?:d[ée]fi|challenge)\b/i.test(raw)
+  // Un morceau du panneau n'est pas un compteur : on ouvre l'endroit où il se choisit.
+  if (inChallenge && new RegExp(String.raw`^(?:ajoute|mets|enl[èe]ve|retire|add|put|remove)\s+(?:(?:une?|des|les?|la|mon|ma|mes|an?|the|my|some)\s+|l[’'])?(?:images?|logo|photo|pictures?|chrono(?:m[èe]tre)?|timer|heure|time|jeux?|games?|textes?|texts?|titre|title|barre(?: d[’'].+)?|(?:progress )?bar|score|pourcentage|compteurs?|counters?)${toChallenge}\s*[.!]?$`, 'i').test(raw.trim())) {
+    return twitch('challenge-open', 'Ouvrir mon défi', 'Clique dessus dans la scène, puis choisis quoi ajouter ou enlever', { do: 'go', route: 'stream', anchors: ['obs-scenes'] }, { replaces: ['obs-challenge'] })
+  }
+  const elsewhere = /d[ée]fi|challenge|sc[èe]ne/i // « ajoute un défi dans la scène Pause » : un élément, pas un compteur
   const newCounter = new RegExp(String.raw`^(?:ajoute|cr[ée]e|mets|add|create)\s+(?:(?:un|a)\s+)?(?:compteur\s+(?:de\s+|d[’'])(.{2,24}?)|(.{2,24}?)\s+counter)${toChallenge}\s*[.!]?$`, 'i').exec(raw.trim())
-  if (newCounter) {
+  if (newCounter && !elsewhere.test(newCounter[1] ?? newCounter[2])) {
     const name = newCounter[1] ?? newCounter[2]
     return twitch('challenge', `Ajouter le compteur « ${name} » à ton défi`, 'Il part de zéro', { do: 'challenge-add', name }, { replaces: ['obs-challenge'] })
   }
   const counted = new RegExp(String.raw`^(?:([+-])\s?(\d{1,3})|(?:(ajoute|compte|add|count)|enl[èe]ve|retire|remove)\s+(?:une?|an?|one|(\d{1,3})))\s+(.{2,24}?)${toChallenge}\s*[.!]?$`, 'i').exec(raw.trim())
   const beaten = /^(?:boss battu|j[’']ai battu le boss|boss beaten|i beat the boss)\s*:?\s+(.{1,60}?)\s*[.!]?$/i.exec(raw.trim())
   const word = counted?.[5] ?? '', aboutBoss = !!beaten || /^boss(?:es)?$/i.test(word)
-  if (beaten || (counted && (aboutBoss || readyId(word) || inChallenge))) {
+  if (beaten || (counted && (aboutBoss || readyId(word) || inChallenge) && !elsewhere.test(word))) {
     const name = beaten?.[1], by = beaten ? 1 : (counted?.[1] === '-' || (!counted?.[1] && !counted?.[3]) ? -1 : 1) * Number(counted?.[2] ?? counted?.[4] ?? 1)
     const what = aboutBoss ? 'boss' : readyId(word) || word
     const title = name ? `Compter « ${name} » dans ton défi` : `${by > 0 ? `+${by}` : by} « ${word} » dans ton défi`
@@ -445,13 +450,14 @@ const obsAsks: Reader = (raw, ctx) => {
   if (kind && obs?.connected) {
     const named = /sc[èe]ne|\bobs\b/i.test(raw)
     const names = obs.scenes.map((x) => x.name)
-    const scene = named ? sceneIn((/sc[èe]ne\b(.*)|(\S+) scene\b/i.exec(raw)?.slice(1).join(' ')) ?? '', names) || obs.current : obs.current
+    const place = named ? (/sc[èe]ne\b(.*)|(\S+) scene\b/i.exec(raw)?.slice(1).join(' ')) ?? '' : kind === 'challenge' ? s.rest.join(' ') : ''
+    const scene = (place && sceneIn(place, names)) || obs.current
     for (const w of tokenize(scene)) s.eat(new Set([w]))
     s.eat(words('scene obs live stream element source'))
     const items = obs.scenes.find((x) => x.name === scene)?.items.filter((i) => i.kind === kind) ?? []
     const add = !!s.eat(words('ajoute ajouter add insere inserer')), hide = !add && !!s.eat(HIDE), show = !add && !hide && !!s.eat(SHOW)
-    // Sans « scène », seule la webcam ne se confond avec rien.
-    if (s.only() && (named || kind === 'webcam')) {
+    // Sans « scène », seuls la webcam et le défi ne se confondent avec rien.
+    if (s.only() && (named || kind === 'webcam' || kind === 'challenge')) {
       if (add && (kind !== 'text' || quote) && kind !== 'image') return twitch('item-new', `Ajouter ${kind === 'webcam' ? 'ta webcam' : kind === 'text' ? `le texte « ${quote} »` : kind === 'screen' ? 'ton écran' : kind === 'game' ? 'ton jeu' : kind === 'chat' ? 'ton chat' : kind === 'challenge' ? 'ton défi' : 'une fenêtre'} à « ${scene} »`, 'Dans OBS', { do: 'item-new', scene, what: kind, ...(quote && { text: quote }) }, { replaces: ['obs-scenes'] })
       if ((hide || show) && items.length === 0) return note(`Je ne trouve pas ça dans la scène « ${scene} ».`)
       const item = items.find((i) => i.visible === hide)

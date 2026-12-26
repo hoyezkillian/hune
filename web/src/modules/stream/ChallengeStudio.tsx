@@ -128,7 +128,7 @@ export function ChallengeStudio({ item, canvas, onPlace }: { item: ObsItem; canv
       <div className="compose-head">
         <h3>Compose ton défi</h3>
         <div className="row-buttons">
-          {past.length > 0 && <button type="button" className="button button-sm" disabled={act.busy} onClick={undo}>Annuler</button>}
+          {past.length > 0 && <button type="button" className="button button-sm" disabled={act.busy} onClick={undo}>Revenir en arrière</button>}
           {data.look.free && <button type="button" className="button button-sm" disabled={act.busy} title="Hune remet les blocs en lignes, à la plus grande taille possible" onClick={() => set({ look: { ...data.look, free: false } })}>Ranger tout seul</button>}
         </div>
       </div>

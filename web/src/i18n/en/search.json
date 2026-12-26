@@ -942,5 +942,7 @@
   "Ce compteur n’est pas dans ton défi. Dis « ajoute un compteur de… » pour le créer.": "This counter is not in your challenge. Say “add a … counter” to create it.",
   "defi challenge composer personnaliser creer importer mon panneau image modele victoires defaites score objectif barre speedrun run no death sans mourir boss battus morts compteur tentative chrono timer souls panneau integration overlay obs scene": "challenge build customize create import my panel picture template wins losses score goal bar speedrun run no death deathless bosses beaten deaths counter attempt timer souls overlay obs scene",
   "Mettre une photo derrière moi à la webcam": "Put a photo behind me on my webcam",
-  "fond arriere plan derriere photo image background vert ecran detourer flou webcam camera remplacer changer cacher chambre obs scene": "background behind photo picture image green screen cut out blur webcam camera replace change hide room obs scene"
+  "fond arriere plan derriere photo image background vert ecran detourer flou webcam camera remplacer changer cacher chambre obs scene": "background behind photo picture image green screen cut out blur webcam camera replace change hide room obs scene",
+  "Ouvrir mon défi": "Open my challenge",
+  "Clique dessus dans la scène, puis choisis quoi ajouter ou enlever": "Click it in the scene, then choose what to add or remove"
 }
