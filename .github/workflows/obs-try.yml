@@ -11,8 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        obs: ['33.0.3']
-        what: [cam, new, old]
+        obs: ['32.0.4', '33.0.3']
+        what: [new, new2, old]
     defaults:
       run:
         shell: pwsh
@@ -60,7 +60,7 @@ jobs:
           if ($env:WHAT -eq 'cam') { .\stress.exe '-test.run' StressCam '-test.v'; exit 0 }
           $env:HUNE_TEST_OBS = '127.0.0.1:4455'
           $env:HUNE_TEST_MEDIA = "$env:RUNNER_TEMP\cam.mp4".Replace('\','/')
-                    foreach ($i in 1..4) {
+                    foreach ($i in 1..5) {
             "==== $env:WHAT $i"
             $p = Start-Process $env:HUNE_TEST_OBS_EXE -ArgumentList '--multi','--disable-shutdown-check' -WorkingDirectory (Split-Path $env:HUNE_TEST_OBS_EXE) -PassThru
             Start-Sleep 12

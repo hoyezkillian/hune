@@ -338,12 +338,15 @@ func (o *OBS) still(ctx context.Context, change func() error) error {
 		err := o.Request(ctx, "GetStats", nil, &v)
 		return v.Frames, err
 	}
-	from, failed := drawn()
-	for end := time.Now().Add(3 * time.Second); failed == nil && time.Now().Before(end); {
-		time.Sleep(20 * time.Millisecond)
-		now, err := drawn()
-		if err != nil || now >= from+3 {
-			break
+	// Ce compteur saute de plusieurs d'un coup quand OBS prend du retard : seuls ses changements
+	// comptent. Au troisième, OBS a commencé et fini une image entière après la demande.
+	last, failed := drawn()
+	for turns, end := 0, time.Now().Add(8*time.Second); failed == nil && turns < 3 && time.Now().Before(end); {
+		time.Sleep(10 * time.Millisecond)
+		var now int64
+		if now, failed = drawn(); now != last {
+			last = now
+			turns++
 		}
 	}
 	return err
