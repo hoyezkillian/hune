@@ -593,6 +593,8 @@ func (o *OBS) Shot(ctx context.Context, scene string, width int) (string, error)
 	var v struct {
 		Data string `json:"imageData"`
 	}
+	drawing.RLock() // jamais pendant qu'un filtre change d'image (decor.go)
+	defer drawing.RUnlock()
 	err := o.Request(ctx, "GetSourceScreenshot", map[string]any{
 		"sourceName": scene, "imageFormat": "jpg", "imageWidth": min(1280, max(160, width)), "imageCompressionQuality": 82,
 	}, &v)

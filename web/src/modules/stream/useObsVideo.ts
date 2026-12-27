@@ -52,6 +52,7 @@ export function useObsVideo(available: boolean, streaming: boolean) {
   const [error, setError] = useState('')
   const el = useRef<HTMLVideoElement | null>(null)
   const stream = useRef<MediaStream | null>(null)
+  const clicked = useRef(false)
   const usable = possible && available
 
   const attach = useCallback((v: HTMLVideoElement | null) => {
@@ -86,10 +87,14 @@ export function useObsVideo(available: boolean, streaming: boolean) {
       let wait = 500
       try {
         if (!watched(el.current)) close()
-        else if (Date.now() - asked > 10_000 || !stream.current) {
-          const { busy } = await watchObsVideo()
+        else if (Date.now() - asked > 5_000 || !stream.current) {
+          const { state } = await watchObsVideo({ open: !!stream.current, again: clicked.current })
+          clicked.current = false
           asked = Date.now()
-          if (busy) { // OBS peine en live : retour aux images, plus légères
+          if (state === 'off') { // OBS a été relancé : cette image est figée, et la garder l'empêche de rallumer
+            close()
+            wait = 1_500
+          } else if (state === 'busy') { // OBS peine en live : retour aux images, plus légères
             close()
             wait = 15_000
           } else if (!cancelled && !stream.current?.active) {
@@ -121,7 +126,7 @@ export function useObsVideo(available: boolean, streaming: boolean) {
   return {
     attach, playing, error, on,
     offered: usable && !on,
-    turnOn: () => { setError(''); setOn(true) },
+    turnOn: () => { setError(''); clicked.current = true; setOn(true) },
     turnOff: () => { localStorage.setItem(key, 'off'); setOn(false) },
   }
 }

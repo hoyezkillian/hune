@@ -1416,6 +1416,12 @@ summary:not(.fold > *, .care-section > *)::before { content: ""; display: inline
 .scene-badge { position: absolute; top: 6px; left: 6px; display: flex; align-items: center; gap: 6px; padding: 1px 8px; border-radius: 5px; background: rgba(0,0,0,.75); color: #fff; font: 500 12.5px/1.7 var(--sans); }
 .scene-tile-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 2px 0; font-size: 13.5px; }
 .scene-tile-foot b { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.scene-tile-foot b { flex: 1; }
+.scene-grip { display: grid; flex: none; place-items: center; width: 22px; height: 26px; margin: -3px -4px -3px -2px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--dim); cursor: grab; touch-action: none; }
+.scene-grip:hover, .scene-grip:focus-visible { background: var(--panel-2); color: var(--fg); }
+@media (pointer: coarse) { .scene-grip { width: 34px; height: 36px; } }
+.scene-tile.is-dragged { opacity: .35; }
+.scene-ghost { position: fixed; top: 0; left: 0; z-index: 90; margin: 0; list-style: none; border-radius: 8px; background: var(--panel); pointer-events: none; box-shadow: 0 14px 34px rgb(0 0 0 / .45); }
 .scene-tile.is-editing .scene-tile-foot .linkbtn { color: var(--fg); }
 .scene-new { width: 100%; min-height: 84px; aspect-ratio: 16 / 9; border: 1px dashed var(--rule); border-radius: 8px; background: none; color: var(--dim); font: 500 13.5px var(--sans); cursor: pointer; }
 .scene-new:hover { border-color: var(--dim); color: var(--fg); }

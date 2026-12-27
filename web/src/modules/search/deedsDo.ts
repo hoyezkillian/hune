@@ -35,7 +35,7 @@ export function showBlock(id: WidgetId): string[] {
 }
 
 /** Ce que la démo sait montrer, sans rien changer sur le PC */
-export const pretend: Deed['do'][] = ['record', 'replay', 'obs-window', 'transition', 'obs-volume', 'scene-new', 'scene-delete', 'item-show', 'item-new', 'panel-set', 'key']
+export const pretend: Deed['do'][] = ['record', 'replay', 'obs-window', 'transition', 'obs-volume', 'scene-new', 'scene-delete', 'scene-order', 'item-show', 'item-new', 'panel-set', 'key']
 
 /** Comment Hune préviendra ; sans réponse, rien : le rappel, lui, est créé. */
 export const reminderWays = () => readNoticeSettings().then((s) => [howText(s, allowed('reminder'))], () => [])
@@ -70,6 +70,7 @@ export async function perform(d: Deed): Promise<Outcome> {
       return { ok: !made.warnings.length, lines: [...made.scenes.map((s) => `Scène « ${s} » ajoutée.`), ...made.warnings], next: obsPage('Voir mes scènes') }
     }
     case 'scene-rename': await sendObs('PUT', '/scenes', { scene: d.from, name: d.to }); return done(`La scène s’appelle « ${d.to} ».`)
+    case 'scene-order': await sendObs('PUT', '/order', { scenes: d.scenes }); return { ...done(`« ${d.name} » a changé de place.`), next: obsPage('Voir mes scènes') }
     case 'scene-delete': {
       if ((await readObs()).streaming) return sorry('Tu es en live : attends la fin pour supprimer une scène.')
       await sendObs('DELETE', `/scenes?scene=${encodeURIComponent(d.name)}`)

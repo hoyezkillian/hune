@@ -500,5 +500,8 @@
   "Choisir une photo": "Choose a photo",
   "Remettre mon vrai fond": "Bring back my real background",
   "Choisis d’abord comment retirer ton fond.": "First choose how to remove your background.",
-  "Revenir en arrière": "Undo"
+  "Revenir en arrière": "Undo",
+  "Glisse une scène pour la ranger où tu veux. L’ordre change dans Hune, pas dans la fenêtre d’OBS.": "Drag a scene to put it where you want. The order changes in Hune, not in the OBS window.",
+  "Déplacer la scène {0}": "Move the {0} scene",
+  "Glisse pour ranger, ou utilise les flèches du clavier": "Drag to sort, or use the arrow keys"
 }

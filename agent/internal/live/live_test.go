@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -125,6 +126,12 @@ func TestAnnounceMessage(t *testing.T) {
 }
 
 // Faux OBS : vérifie le mot de passe et répond aux requêtes.
+// camBroken : l'OBS d'essai accepte d'allumer sa caméra virtuelle, puis échoue, comme le vrai.
+var (
+	camBroken atomic.Bool
+	camStarts atomic.Int32
+)
+
 func fakeOBS(t *testing.T, password string, streaming *bool) *httptest.Server {
 	cam := false // caméra virtuelle
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -170,7 +177,10 @@ func fakeOBS(t *testing.T, password string, streaming *bool) *httptest.Server {
 			case "GetVirtualCamStatus":
 				data = map[string]any{"outputActive": cam}
 			case "StartVirtualCam", "StopVirtualCam":
-				cam = req.Type == "StartVirtualCam"
+				cam = req.Type == "StartVirtualCam" && !camBroken.Load()
+				if req.Type == "StartVirtualCam" {
+					camStarts.Add(1)
+				}
 			}
 			send(7, map[string]any{"requestType": req.Type, "requestId": req.ID, "requestStatus": map[string]any{"result": true, "code": 100}, "responseData": data})
 		}

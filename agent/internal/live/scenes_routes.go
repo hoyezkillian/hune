@@ -129,6 +129,12 @@ func (m *Module) sceneRoutes(add func(string, http.HandlerFunc)) {
 			return
 		}
 		full.Video, full.Favorites = m.hasVideo(r.Context()), st.Favorites
+		names := make([]string, len(full.Scenes))
+		for i, s := range full.Scenes {
+			names[i] = s.Name
+		}
+		names = m.arrange(names)
+		slices.SortStableFunc(full.Scenes, func(a, b Scene) int { return slices.Index(names, a.Name) - slices.Index(names, b.Name) })
 		if here {
 			full.Window = obsWindow()
 		}
@@ -316,7 +322,7 @@ func (m *Module) sceneRoutes(add func(string, http.HandlerFunc)) {
 		}
 		err := m.obs.Request(r.Context(), "SetSceneName", map[string]any{"sceneName": in.Scene, "newSceneName": name}, nil)
 		if err == nil {
-			m.renameFavorite(in.Scene, name)
+			m.renameScene(in.Scene, name)
 			if m.OnSceneRenamed != nil {
 				m.OnSceneRenamed(in.Scene, name)
 			}

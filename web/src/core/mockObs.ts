@@ -68,7 +68,7 @@ const update = (next: Partial<ObsState>) => { state = { ...state, ...next }; lis
 const editItems = (scene: string, f: (items: ObsItem[]) => ObsItem[]) =>
   update({ scenes: state.scenes.map((s) => (s.name === scene ? { ...s, items: f(s.items) } : s)) })
 
-type Body = { on?: boolean; template?: string; show?: boolean; device?: string | number; scene: string; id: number; name: string; kind: ObsKind; text?: string; muted?: boolean; volume?: number } & ObsItemChange
+type Body = { on?: boolean; scenes?: string[]; template?: string; show?: boolean; device?: string | number; scene: string; id: number; name: string; kind: ObsKind; text?: string; muted?: boolean; volume?: number } & ObsItemChange
 
 function apply(method: string, path: string, b: Body): unknown {
   const url = new URL(path, 'http://demo')
@@ -76,6 +76,7 @@ function apply(method: string, path: string, b: Body): unknown {
   switch (`${method} ${url.pathname}`) {
     case 'POST /window': update({ window: b.show ? 'shown' : 'hidden' }); return
     case 'POST /switch': update({ current: b.scene }); return
+    case 'PUT /order': { const list = b.scenes ?? []; update({ scenes: [...state.scenes].sort((x, y) => list.indexOf(x.name) - list.indexOf(y.name)) }); return }
     case 'PUT /favorite': {
       const others = state.favorites.filter((f) => f !== b.scene)
       update({ favorites: b.on ? [...others, b.scene] : others })

@@ -37,7 +37,7 @@ func TestFavoritesFollowRenamesAndRestarts(t *testing.T) {
 			t.Fatal(code)
 		}
 	}
-	m.renameFavorite("Pause", "Je reviens")
+	m.renameScene("Pause", "Je reviens")
 	m = planModule(path)
 	if got := m.favorites(); !slices.Equal(got, []string{"Je reviens", "En jeu"}) {
 		t.Fatal(got)
@@ -72,5 +72,24 @@ func TestDescriptionGoesWithTheAnnouncement(t *testing.T) {
 		if got := withDescription(c[0], c[1]); got != c[2] {
 			t.Errorf("%q + %q = %q", c[0], c[1], got)
 		}
+	}
+}
+
+func TestSceneOrder(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "live.json")
+	m := New(path, Deps{})
+	if got := m.arrange([]string{"A", "B"}); !slices.Equal(got, []string{"A", "B"}) {
+		t.Fatal("sans choix, l'ordre d'OBS :", got)
+	}
+	if code := call(m, "PUT", "/api/live/obs/order", `{"scenes":["Pause","Jeu","Fin"]}`); code != http.StatusNoContent {
+		t.Fatal(code)
+	}
+	if code := call(m, "PUT", "/api/live/obs/order", `{"scenes":[""]}`); code != http.StatusBadRequest {
+		t.Fatal(code)
+	}
+	m.renameScene("Jeu", "En jeu")
+	m = New(path, Deps{}) // relu au démarrage ; une scène nouvelle va à la fin, une supprimée ne gêne pas
+	if got := m.arrange([]string{"Neuve", "En jeu", "Pause", "Autre"}); !slices.Equal(got, []string{"Pause", "En jeu", "Neuve", "Autre"}) {
+		t.Fatal(got)
 	}
 }

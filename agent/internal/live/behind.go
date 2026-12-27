@@ -137,9 +137,10 @@ func (o *OBS) setBehind(ctx context.Context, scene string, it rawItem, c BehindC
 		if err := o.Request(ctx, "RemoveInput", map[string]any{"inputName": old.input}, nil); err != nil && !isGone(err) {
 			return err
 		}
+		err := o.still(ctx, func() error { return o.cut(ctx, it.Name, Behind{Method: "none"}) })
 		o.forgetPhoto(old.Photo)
 		o.forgetPhoto(old.file)
-		return o.cut(ctx, it.Name, Behind{Method: "none"})
+		return err
 	}
 	if !c.valid() {
 		return errors.New("réglage du fond invalide")
@@ -157,7 +158,7 @@ func (o *OBS) setBehind(ctx context.Context, scene string, it rawItem, c BehindC
 	if next.Photo == "" {
 		return errors.New("choisis d’abord une photo")
 	}
-	if err := o.cut(ctx, it.Name, c.Behind); err != nil {
+	if err := o.still(ctx, func() error { return o.cut(ctx, it.Name, c.Behind) }); err != nil {
 		return err
 	}
 	if err := o.drawBehind(ctx, scene, it, &next); err != nil {
@@ -279,7 +280,7 @@ func (o *OBS) drawBehind(ctx context.Context, scene string, it rawItem, k *behin
 	k.Mark, k.file = mark, file
 	settings := map[string]any{"file": filepath.ToSlash(file), "hune": k.note()}
 	if k.input != "" {
-		err = o.set(ctx, k.input, settings)
+		err = o.still(ctx, func() error { return o.set(ctx, k.input, settings) })
 	} else {
 		for i := 1; ; i++ {
 			k.input = numbered(i18n.T("Fond")+" - "+k.Source, i)

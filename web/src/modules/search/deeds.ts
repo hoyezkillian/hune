@@ -15,6 +15,7 @@ import { modeInfo } from '../modes/modes'
 import { siteAddress, siteName } from '../overview/siteLinks'
 import { dayText, repeatText } from '../reminders/when'
 import type { Corner } from '../stream/mini'
+import { moveBeside, moveTo } from '../stream/sceneOrder'
 import type { Ask, AskContext, Understood } from './asks'
 import type { IconName } from './commands'
 import { readLive } from './liveDetails'
@@ -30,7 +31,7 @@ export type Deed =
   // OBS et live
   | { do: 'record'; on: boolean } | { do: 'replay' } | { do: 'obs-window'; show: boolean } | { do: 'obs-connect' }
   | { do: 'transition'; name: string } | { do: 'obs-volume'; name: string; volume: number }
-  | { do: 'scene-new'; template: string } | { do: 'scene-rename'; from: string; to: string } | { do: 'scene-delete'; name: string }
+  | { do: 'scene-new'; template: string } | { do: 'scene-rename'; from: string; to: string } | { do: 'scene-delete'; name: string } | { do: 'scene-order'; name: string; scenes: string[] }
   | { do: 'item-show'; scene: string; id: number; name: string; visible: boolean } | { do: 'item-new'; scene: string; what: ObsKind; text?: string }
   | { do: 'challenge'; what: ChallengePress; name?: string; by?: number }
   | { do: 'challenge-add'; name: string }
@@ -392,6 +393,25 @@ const obsAsks: Reader = (raw, ctx) => {
     if (mic && s.only() && (to !== null || up || down)) {
       const volume = to ?? Math.max(5, Math.min(100, Math.round(mic.volume) + (up ? 15 : -15)))
       return twitch('obs-volume', `Mettre « ${mic.name} » à ${volume} %`, 'Ce que tes spectateurs entendent', { do: 'obs-volume', name: mic.name, volume }, { replaces: ['obs-mute'] })
+    }
+  }
+
+  // « mets la scène Pause avant En jeu », « move the Pause scene first »
+  const shift = /^(?:mets|place|d[ée]place|bouge|range|put|move|place)\s+(.+?)\s+(avant|devant|apr[èe]s|derri[èe]re|before|after|(?:tout )?au d[ée]but|en premi[èe]re?|en derni[èe]re?|[àa] la fin|first|last|(?:at|to) the (?:start|beginning|end))(?:\s+(.+?))?\s*[.!]?$/i.exec(raw.trim())
+  if (shift && obs?.connected && /\bsc[èe]nes?\b/i.test(raw)) {
+    const all = obs.scenes.map((x) => x.name)
+    const whole = (text: string) => { // toute la phrase doit être comprise : un mot en trop, et rien n'est proposé
+      const name = sceneIn(text, all)
+      const left = tokenize(text).filter((w) => !['la', 'ma', 'le', 'the', 'my', 'scene'].includes(w))
+      return name && left.every((w) => tokenize(name).includes(w)) ? name : ''
+    }
+    const name = whole(shift[1]), near = shift[3] ? whole(shift[3]) : ''
+    const beside = /^(?:avant|devant|apr|derri[èe]re|before|after)/i.test(shift[2])
+    if (name && (beside ? near && near !== name : !shift[3])) {
+      const later = /^(?:apr|derri|after|en derni|[àa] la fin|last|(?:at|to) the end)/i.test(shift[2])
+      const scenes = beside ? moveBeside(all, name, near, later) : moveTo(all, name, later ? all.length : 0)
+      const title = !beside ? (later ? `Mettre la scène « ${name} » en dernier` : `Mettre la scène « ${name} » en premier`) : later ? `Mettre la scène « ${name} » après « ${near} »` : `Mettre la scène « ${name} » avant « ${near} »`
+      return twitch('scene-order', title, 'Dans Hune : l’ordre d’OBS ne change pas', { do: 'scene-order', name, scenes }, { replaces: ['obs-order', 'obs-scenes'] })
     }
   }
 

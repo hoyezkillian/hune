@@ -1,10 +1,15 @@
 package live
 
 import (
+	"bytes"
 	"context"
+	"fmt"
+	"image"
+	"image/png"
 	"math/rand"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -56,6 +61,13 @@ func TestStressRealOBS(t *testing.T) {
 		}
 	}()
 	tr := transform{SourceWidth: 1280, SourceHeight: 720, ScaleX: 1, ScaleY: 1, CropLeft: 280, CropRight: 280}
+	img := image.NewRGBA(image.Rect(0, 0, 1280, 720))
+	for i := range img.Pix {
+		img.Pix[i] = byte(rand.Intn(256))
+	}
+	var buf bytes.Buffer
+	_ = png.Encode(&buf, img)
+	photo := buf.Bytes()
 	secs := 50 * time.Second
 	n := 0
 	for end := time.Now().Add(secs); time.Now().Before(end); n++ {
@@ -73,8 +85,23 @@ func TestStressRealOBS(t *testing.T) {
 			if err := o.decorate(ctx, cam, d, tr); err != nil {
 				t.Fatalf("tour %d : %v", n, err)
 			}
-			if err := o.cut(ctx, cam, []Behind{{Method: "green", Color: "green", Tolerance: 40}, {Method: "none"}}[n%2]); err != nil {
-				t.Fatalf("tour %d : %v", n, err)
+			if n%4 == 0 { // la photo derrière la webcam : posée, retouchée, enlevée
+				items, err := o.sceneItems(ctx, scene)
+				if err != nil {
+					t.Fatalf("tour %d : %v", n, err)
+				}
+				at := slices.IndexFunc(items, func(r rawItem) bool { return r.Name == cam })
+				change := BehindChange{Off: n%12 == 8}
+				if !change.Off {
+					change.Behind = Behind{Method: "green", Color: "green", Tolerance: 40}
+					change.file = filepath.Join(o.decorDir, fmt.Sprintf("photo-%d.png", n))
+					if err := os.WriteFile(change.file, photo, 0o600); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if err := o.setBehind(ctx, scene, items[at], change); err != nil {
+					t.Fatalf("tour %d, photo : %v", n, err)
+				}
 			}
 		}
 		var v any

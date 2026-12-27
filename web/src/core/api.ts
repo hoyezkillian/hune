@@ -573,8 +573,9 @@ export async function obsFrame(scene: string, width: number, signal: AbortSignal
   if (!res.ok) throw new Error(`Hune a répondu une erreur (${res.status})`)
   return { image: await res.blob(), busy: res.headers.get('X-Obs-Busy') === '1' }
 }
-/** Allume la caméra virtuelle d'OBS. À rappeler tant qu'on la regarde : sinon Hune l'éteint. */
-export const watchObsVideo = () => send<{ busy: boolean }>('POST', '/api/live/obs/video')
+/** Allume la caméra virtuelle d'OBS. À rappeler tant qu'on la regarde : sinon Hune l'éteint.
+ *  open : la page la tient déjà ; again : la personne vient de cliquer. */
+export const watchObsVideo = (ask: { open: boolean; again: boolean }) => send<{ state: 'on' | 'off' | 'busy' }>('POST', '/api/live/obs/video', ask)
 /** De faux messages pendant 20 s, pour régler le chat des viewers avant que quelqu'un n'écrive */
 export const sampleObsChat = async () => { if (isLive) await send('POST', '/api/twitch/overlay/sample') }
 

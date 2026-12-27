@@ -26,6 +26,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"sync"
+	"time"
 
 	"github.com/hoyezkillian/hune/agent/internal/safefile"
 )
@@ -195,9 +197,11 @@ func readDecor(list []obsFilter) (kept decorKept, files []string, found bool) {
 
 // decorate habille une source comme elle est vue dans la scène (coupe et étirement compris).
 //
-// Hune n'enlève JAMAIS un filtre d'OBS : si OBS dessine la source à cet instant, il s'arrête net
-// (obs_source_skip_video_filter lit un filtre qui n'a plus de source ; reproduit avec OBS 32).
-// Les trois filtres sont posés une fois, dans l'ordre, puis mis au repos quand ils ne servent plus.
+// Deux règles, car OBS s'arrête net sans elles (pannes reproduites avec OBS 32, le 27 déc. 2026) :
+//   - Hune n'enlève JAMAIS un filtre : si OBS dessine la source à cet instant, il lit un filtre qui
+//     n'a plus de source (obs_source_skip_video_filter). Les trois filtres sont posés une fois,
+//     dans l'ordre, puis mis au repos quand ils ne servent plus ;
+//   - une image se change dans still() : aucun aperçu demandé par Hune ne se dessine pendant ce temps.
 func (o *OBS) decorate(ctx context.Context, source string, d Decor, t transform) error {
 	if !d.valid() {
 		return errors.New("habillage invalide")
@@ -276,6 +280,11 @@ func (o *OBS) dress(ctx context.Context, source string, list []obsFilter, layers
 	if kept.plain() && !slices.ContainsFunc(layers, func(l layer) bool { return at(l.name) >= 0 }) {
 		return nil // jamais habillée
 	}
+	return o.still(ctx, func() error { return o.setLayers(ctx, source, list, layers, kept) })
+}
+
+func (o *OBS) setLayers(ctx context.Context, source string, list []obsFilter, layers []layer, kept decorKept) error {
+	at := func(name string) int { return slices.IndexFunc(list, func(f obsFilter) bool { return f.Name == name }) }
 	note, _ := json.Marshal(kept)
 	for _, l := range layers {
 		on, i := l.file != "", at(l.name)
@@ -310,6 +319,34 @@ func (o *OBS) dress(ctx context.Context, source string, list []obsFilter, layers
 		return o.Request(ctx, "SetSourceFilterIndex", map[string]any{"sourceName": source, "filterName": filterShape, "filterIndex": len(now) - 1}, nil)
 	}
 	return nil
+}
+
+// drawing : un aperçu demandé par Hune est dessiné par OBS à côté de sa propre boucle d'images.
+// S'il tombe pendant qu'un filtre recharge son image, OBS lit une image déjà effacée et s'arrête.
+var drawing sync.RWMutex
+
+// still fait un changement d'images pendant qu'aucun aperçu ne se dessine, puis attend qu'OBS l'ait
+// pris en compte : il charge les nouvelles images au début d'une des images suivantes.
+func (o *OBS) still(ctx context.Context, change func() error) error {
+	drawing.Lock()
+	defer drawing.Unlock()
+	err := change()
+	drawn := func() (int64, error) {
+		var v struct {
+			Frames int64 `json:"renderTotalFrames"`
+		}
+		err := o.Request(ctx, "GetStats", nil, &v)
+		return v.Frames, err
+	}
+	from, failed := drawn()
+	for end := time.Now().Add(3 * time.Second); failed == nil && time.Now().Before(end); {
+		time.Sleep(20 * time.Millisecond)
+		now, err := drawn()
+		if err != nil || now >= from+3 {
+			break
+		}
+	}
+	return err
 }
 
 // forget efface les images remplacées, seulement celles que Hune a dessinées dans son dossier.

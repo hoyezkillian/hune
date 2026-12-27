@@ -19,6 +19,7 @@ const (
 	// Une description écrite hier n'annonce pas le live d'aujourd'hui.
 	descriptionFor = 24 * time.Hour
 	maxFavorites   = 50
+	maxOrder       = 500
 )
 
 // Description : quelques mots pour le prochain live, avec leur heure.
@@ -57,15 +58,37 @@ func (m *Module) setFavorite(scene string, on bool) error {
 	return m.saveLocked()
 }
 
-// renameFavorite garde l'étoile d'une scène qui change de nom dans Hune.
-func (m *Module) renameFavorite(from, to string) {
+// renameScene garde l'étoile et la place d'une scène qui change de nom dans Hune.
+func (m *Module) renameScene(from, to string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if i := slices.Index(m.s.Favorites, from); i >= 0 {
-		m.s.Favorites = slices.Clone(m.s.Favorites)
-		m.s.Favorites[i] = to
+	changed := false
+	for _, list := range []*[]string{&m.s.Favorites, &m.s.SceneOrder} {
+		if i := slices.Index(*list, from); i >= 0 {
+			*list = slices.Clone(*list)
+			(*list)[i], changed = to, true
+		}
+	}
+	if changed {
 		_ = m.saveLocked()
 	}
+}
+
+// arrange range des scènes dans l'ordre choisi. Celles qu'il ne connaît pas (créées depuis)
+// viennent à la fin, dans l'ordre d'OBS.
+func (m *Module) arrange(names []string) []string {
+	m.mu.Lock()
+	order := m.s.SceneOrder
+	m.mu.Unlock()
+	place := func(name string) int {
+		if i := slices.Index(order, name); i >= 0 {
+			return i
+		}
+		return len(order)
+	}
+	out := slices.Clone(names)
+	slices.SortStableFunc(out, func(a, b string) int { return place(a) - place(b) })
+	return out
 }
 
 func (m *Module) favorites() []string {
@@ -88,6 +111,30 @@ func (m *Module) planRoutes(add func(string, http.HandlerFunc)) {
 			return
 		}
 		if err := m.setFavorite(in.Scene, in.On); err != nil {
+			httpx.Error(w, http.StatusInternalServerError, "impossible d'enregistrer")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	add("PUT /api/live/obs/order", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Scenes []string `json:"scenes"`
+		}
+		if !httpx.Decode(w, r, 64<<10, &in) {
+			return
+		}
+		if len(in.Scenes) > maxOrder || slices.Contains(in.Scenes, "") {
+			httpx.Error(w, http.StatusBadRequest, "scène inconnue")
+			return
+		}
+		m.mu.Lock()
+		m.s.SceneOrder = in.Scenes
+		err := m.saveLocked()
+		m.mu.Unlock()
+		m.quick.mu.Lock()
+		m.quick.at = time.Time{} // le Stream Deck et le panneau suivent le même ordre
+		m.quick.mu.Unlock()
+		if err != nil {
 			httpx.Error(w, http.StatusInternalServerError, "impossible d'enregistrer")
 			return
 		}

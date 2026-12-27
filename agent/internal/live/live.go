@@ -38,6 +38,8 @@ type Settings struct {
 	RecapWebhook    string `json:"recapWebhook"` // salon #recap-live
 	// Favorites : les scènes marquées d'une étoile, proposées en premier quand on prépare un live.
 	Favorites []string `json:"favorites,omitempty"`
+	// SceneOrder : l'ordre choisi en glissant les scènes. OBS ne permet pas de changer le sien d'ici.
+	SceneOrder []string `json:"sceneOrder,omitempty"`
 }
 
 const defaultAnnounce = "🔴 **{chaine}** est en live : {titre}\n🎮 {jeu}\n{lien}"
