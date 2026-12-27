@@ -7,12 +7,12 @@ permissions:
 jobs:
   obs:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        obs: ['32.0.4', '33.0.3']
-        what: [new, new2, old]
+        obs: ['32.0.4']
+        what: [m1, m2, m3, m4, m5]
     defaults:
       run:
         shell: pwsh
@@ -50,25 +50,27 @@ jobs:
           WHAT: ${{ matrix.what }}
         run: |
           $env:HUNE_TEST_OBS_EXE = "$env:ProgramFiles\obs-studio\bin\64bit\obs64.exe"
-          if ($env:WHAT -eq 'old') {
-            Copy-Item internal/live/stress_test.go $env:RUNNER_TEMP
-            git checkout -q 57ce0c7 -- internal/live
-            Remove-Item internal/live/stresscam_test.go
+          Copy-Item internal/live/stress_test.go $env:RUNNER_TEMP
+          go test -c -o new.exe ./internal/live
+          foreach ($v in @(@('half','6c7fd5b'), @('old','57ce0c7'))) {
+            git rm -rfq --cached internal/live; Remove-Item -Recurse -Force internal/live
+            git checkout -q $v[1] -- internal/live
+            Remove-Item internal/live/stresscam_test.go -ErrorAction SilentlyContinue
             Copy-Item "$env:RUNNER_TEMP\stress_test.go" internal/live/stress_test.go -Force
+            go test -c -o "$($v[0]).exe" ./internal/live
           }
-          go test -c -o stress.exe ./internal/live
-          if ($env:WHAT -eq 'cam') { .\stress.exe '-test.run' StressCam '-test.v'; exit 0 }
+          Get-ChildItem *.exe | Select-Object Name,Length
           $env:HUNE_TEST_OBS = '127.0.0.1:4455'
           $env:HUNE_TEST_MEDIA = "$env:RUNNER_TEMP\cam.mp4".Replace('\','/')
-                    foreach ($i in 1..5) {
-            "==== $env:WHAT $i"
+          foreach ($i in 1..4) { foreach ($what in 'half','new','old') {
+            "==== $what $i"
             $p = Start-Process $env:HUNE_TEST_OBS_EXE -ArgumentList '--multi','--disable-shutdown-check' -WorkingDirectory (Split-Path $env:HUNE_TEST_OBS_EXE) -PassThru
             Start-Sleep 12
-            .\stress.exe '-test.run' StressRealOBS '-test.v'
+            & ".\$what.exe" '-test.run' StressRealOBS '-test.v'
             Get-Process obs64 -ErrorAction SilentlyContinue | Format-List Id,MainWindowTitle,Responding
             Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
             Start-Sleep 2
-          }
+          } }
           exit 0
       - if: always()
         run: |
