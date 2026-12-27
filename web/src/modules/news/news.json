@@ -1,14 +1,14 @@
 [
   {
     "version": "v1.0.1",
-    "date": "2026-12-26",
+    "date": "2026-12-27",
     "fr": [
       "L’Assistant fait presque tout dans Hune, prépare ton live en une phrase, trouve un tuto et écrit le planning de ta soirée. Une visite te montre tout ce qu’il sait faire.",
       "Parle-lui au micro, même en plein jeu avec un raccourci. Tes mots s’écrivent pendant que tu parles, et ta voix reste sur ton PC. À activer et à tester dans les Réglages.",
       "Rappels : « rappelle-moi de lancer le live à 20 h ». Hune te prévient à l’heure sous Windows, même en jeu. Tu peux aussi activer de petites notifications dans Hune, coupées au départ.",
       "Réglages réunis sur une page, IA en ligne gratuite avec OpenRouter, et ton serveur Linux à côté de ton PC dans Network. La température du processeur s’affiche aussi, quand Windows la donne.",
       "Vignette par-dessus le jeu à ton goût : fond, opacité, taille, ta caméra et le chat où tu veux.",
-      "Scènes OBS à décorer : ton chat Twitch en bulles, contour ou forme ronde, bords en fondu. Tu peux aussi mettre une photo derrière toi, avec un fond vert ou un ajout gratuit d’OBS.",
+      "Scènes OBS à ranger en les glissant et à décorer : ton chat Twitch en bulles, contour ou forme ronde, bords en fondu. Tu peux aussi mettre une photo derrière toi, avec un fond vert ou un ajout gratuit d’OBS.",
       "Compose ton panneau de défi pour tes viewers : morts, victoires, défaites, chrono, tes propres compteurs, ou ton image à toi.",
       "Corrections : sauvegardes, fausses alertes de sécurité, annonce de live en double, exports d’Editor, panneau par-dessus le jeu qui disparaissait, Gaming lent à s’ouvrir."
     ],
@@ -18,7 +18,7 @@
       "Reminders: “remind me to start the stream at 8pm”. Hune tells you on time in Windows, even in a game. You can also turn on small notifications in Hune, off by default.",
       "Settings gathered on one page, free online AI with OpenRouter, and your Linux server next to your PC in Network. Processor temperature shows too, when Windows gives it.",
       "Make the in-game overlay yours: background, opacity, size, your camera and the chat wherever you want.",
-      "Decorate your OBS scenes: Twitch chat in bubbles, an outline or round shape, faded edges. You can also put a photo behind you, with a green screen or a free OBS add-on.",
+      "Drag your OBS scenes into order and decorate them: Twitch chat in bubbles, an outline or round shape, faded edges. You can also put a photo behind you, with a green screen or a free OBS add-on.",
       "Build your own challenge panel for your viewers: deaths, wins, losses, a timer, your own counters, or your own picture.",
       "Fixes: backups, false security alerts, double stream announcement, Editor exports, in-game panel that disappeared, Gaming slow to open."
     ]
