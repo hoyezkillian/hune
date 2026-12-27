@@ -2,7 +2,7 @@
 // Hune s'affiche avec du JavaScript : un moteur qui ne le lance pas verrait une page vide.
 // On écrit donc la page d'accueil en français dans dist/index.html, avec son titre et son adresse.
 // Le .exe ne passe jamais par ici : son index.html reste celui de `npm run build`.
-import { readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createServer } from 'vite'
 
@@ -60,3 +60,6 @@ const body = `<div id="root">${page}</div>
 
 writeFileSync(file, put(put(html, '<title>Hune</title>', head), '<div id="root"></div>', body))
 console.log(`dist/index.html : page d'accueil écrite (${Math.round(page.length / 1024)} Ko)`)
+
+// Le tuto d'installation : khoyez.me/hune/installer/ et, en anglais, khoyez.me/hune/install/. Pas dans le .exe.
+cpSync(join(root, 'site/tuto'), join(root, 'dist'), { recursive: true })

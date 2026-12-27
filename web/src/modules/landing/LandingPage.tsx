@@ -5,6 +5,8 @@ import { AsciiHorizon } from './AsciiHorizon'
 
 const RELEASES = 'https://github.com/hoyezkillian/hune/releases/latest'
 const REPO = 'https://github.com/hoyezkillian/hune'
+// Le tuto Windows pas à pas (web/site/tuto), posé à côté de cette page par `npm run build:site`.
+const GUIDE = language === 'en' ? 'install/' : 'installer/'
 
 const features: { title: string; text: string; tags: string[]; soon?: boolean }[] = [
   { title: 'Assistant', text: 'Écris ce que tu veux, avec tes mots. Hune le fait, ou te répond. Et il demande ton ok avant de fermer ou supprimer.', tags: ['discussion', 'sans ia', 'ia au choix'] },
@@ -97,6 +99,7 @@ export function LandingPage() {
           <div className="hero-actions">
             <a className="button button-lg button-primary" href="#/overview">Ouvrir la démo →</a>
             <a className="button button-lg" href={RELEASES} target="_blank" rel="noopener noreferrer">Télécharger l’app</a>
+            <a className="button button-lg" href={GUIDE}>Comment installer ?</a>
             <a className="button button-lg" href={REPO} target="_blank" rel="noopener noreferrer">Voir le code sur GitHub</a>
           </div>
           <p className="hint"><span className="status-dot" aria-hidden />La démo tourne dans ton navigateur avec des données fictives. Rien à installer.</p>
@@ -181,6 +184,7 @@ export function LandingPage() {
           <div className="hero-actions">
             <a className="button button-lg button-primary" href="#/overview">Ouvrir la démo →</a>
             <a className="button button-lg" href={RELEASES} target="_blank" rel="noopener noreferrer">Télécharger l’app</a>
+            <a className="button button-lg" href={GUIDE}>Comment installer ?</a>
           </div>
         </section>
       </div>

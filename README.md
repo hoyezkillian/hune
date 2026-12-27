@@ -41,6 +41,8 @@ La **hune**, c'est la plateforme en haut du mât d'un navire, d'où l'on surveil
 
 ## Utiliser Hune (sans rien installer)
 
+Tout en images, étape par étape, pour Windows : [khoyez.me/hune/installer](https://khoyez.me/hune/installer/) (en anglais : [khoyez.me/hune/install](https://khoyez.me/hune/install/)).
+
 1. Va sur la page [**Releases**](https://github.com/hoyezkillian/hune/releases/latest).
 2. Télécharge le fichier de ton système (Windows : `Hune.exe`).
 3. Double-clique dessus : une petite fenêtre te demande comment l'ouvrir.
