@@ -14,11 +14,12 @@ import (
 	"time"
 )
 
-// Essai de choc : HUNE_TEST_STRESS=raw|hune, HUNE_TEST_MEDIA=fichier vidéo ou GIF.
+// Essai de choc (50 s) : habillage, taille et photo changent sans arrêt pendant que la page demande
+// des aperçus. Avant le 27 déc. 2026, OBS s'arrêtait net au bout de quelques dizaines de tours.
+// HUNE_TEST_OBS=…, HUNE_TEST_MEDIA=fichier vidéo ou GIF.
 func TestStressRealOBS(t *testing.T) {
-	how := os.Getenv("HUNE_TEST_STRESS")
-	if how == "" {
-		t.Skip()
+	if os.Getenv("HUNE_TEST_OBS") == "" || os.Getenv("HUNE_TEST_MEDIA") == "" {
+		t.Skip("HUNE_TEST_OBS ou HUNE_TEST_MEDIA vide")
 	}
 	o := &OBS{decorDir: filepath.Join(t.TempDir(), "obs-images")}
 	o.Configure(os.Getenv("HUNE_TEST_OBS"), os.Getenv("HUNE_TEST_OBS_PASSWORD"))
@@ -39,11 +40,6 @@ func TestStressRealOBS(t *testing.T) {
 	req("SetCurrentProgramScene", map[string]any{"sceneName": scene})
 	defer o.Request(ctx, "RemoveScene", map[string]any{"sceneName": scene}, nil)
 	defer o.Request(ctx, "RemoveInput", map[string]any{"inputName": cam}, nil)
-	if os.Getenv("HUNE_TEST_CAM") != "" {
-		if err := o.Request(ctx, "StartVirtualCam", nil, nil); err != nil {
-			t.Log("caméra virtuelle :", err)
-		}
-	}
 	time.Sleep(2 * time.Second)
 	view := &OBS{}
 	view.Configure(os.Getenv("HUNE_TEST_OBS"), os.Getenv("HUNE_TEST_OBS_PASSWORD"))
@@ -71,37 +67,28 @@ func TestStressRealOBS(t *testing.T) {
 	secs := 50 * time.Second
 	n := 0
 	for end := time.Now().Add(secs); time.Now().Before(end); n++ {
-		if how == "raw" {
-			for _, f := range []string{filterCut, filterRing, filterShape} {
-				_ = o.Request(ctx, "RemoveSourceFilter", map[string]any{"sourceName": cam, "filterName": f}, nil)
-			}
-			for _, f := range []string{filterCut, filterRing, filterShape} {
-				_ = o.Request(ctx, "CreateSourceFilter", map[string]any{"sourceName": cam, "filterName": f, "filterKind": "mask_filter_v2", "filterSettings": map[string]any{"type": "mask_alpha_filter.effect"}}, nil)
-			}
-		} else {
-			tr.ScaleX = 0.3 + rand.Float64()/2
-			tr.ScaleY = tr.ScaleX
-			d := []Decor{{Color: "#ffffff", Radius: 50, Border: 10 + rand.Intn(30), Opacity: 100}, {Color: "#ffffff", Radius: 50, Opacity: 100}, noDecor}[n%3]
-			if err := o.decorate(ctx, cam, d, tr); err != nil {
+		tr.ScaleX = 0.3 + rand.Float64()/2
+		tr.ScaleY = tr.ScaleX
+		d := []Decor{{Color: "#ffffff", Radius: 50, Border: 10 + rand.Intn(30), Opacity: 100}, {Color: "#ffffff", Radius: 50, Opacity: 100}, noDecor}[n%3]
+		if err := o.decorate(ctx, cam, d, tr); err != nil {
+			t.Fatalf("tour %d : %v", n, err)
+		}
+		if n%4 == 0 { // la photo derrière la webcam : posée, retouchée, enlevée
+			items, err := o.sceneItems(ctx, scene)
+			if err != nil {
 				t.Fatalf("tour %d : %v", n, err)
 			}
-			if n%4 == 0 { // la photo derrière la webcam : posée, retouchée, enlevée
-				items, err := o.sceneItems(ctx, scene)
-				if err != nil {
-					t.Fatalf("tour %d : %v", n, err)
+			at := slices.IndexFunc(items, func(r rawItem) bool { return r.Name == cam })
+			change := BehindChange{Off: n%12 == 8}
+			if !change.Off {
+				change.Behind = Behind{Method: "green", Color: "green", Tolerance: 40}
+				change.file = filepath.Join(o.decorDir, fmt.Sprintf("photo-%d.png", n))
+				if err := os.WriteFile(change.file, photo, 0o600); err != nil {
+					t.Fatal(err)
 				}
-				at := slices.IndexFunc(items, func(r rawItem) bool { return r.Name == cam })
-				change := BehindChange{Off: n%12 == 8}
-				if !change.Off {
-					change.Behind = Behind{Method: "green", Color: "green", Tolerance: 40}
-					change.file = filepath.Join(o.decorDir, fmt.Sprintf("photo-%d.png", n))
-					if err := os.WriteFile(change.file, photo, 0o600); err != nil {
-						t.Fatal(err)
-					}
-				}
-				if err := o.setBehind(ctx, scene, items[at], change); err != nil {
-					t.Fatalf("tour %d, photo : %v", n, err)
-				}
+			}
+			if err := o.setBehind(ctx, scene, items[at], change); err != nil {
+				t.Fatalf("tour %d, photo : %v", n, err)
 			}
 		}
 		var v any

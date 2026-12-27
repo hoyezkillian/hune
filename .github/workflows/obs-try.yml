@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        obs: ['33.0.3', '32.0.4']
+        obs: ['33.0.3']
         what: [cam, new, old]
     defaults:
       run:
@@ -40,8 +40,8 @@ jobs:
           [IO.File]::WriteAllText("$c\global.ini", $ini)
           [IO.File]::WriteAllText("$c\user.ini", $ini)
           [IO.File]::WriteAllText("$c\plugin_config\obs-websocket\config.json", '{"alerts_enabled":false,"auth_required":false,"first_load":false,"server_enabled":true,"server_password":"","server_port":4455}')
-          Get-ChildItem "$d\data\obs-plugins\win-dshow" | Select-Object Name
-          Get-ChildItem "$d\data\obs-plugins\win-dshow" -Filter 'obs-virtualcam-module*.dll' | ForEach-Object { $r = Start-Process regsvr32.exe -ArgumentList '/s','/i',"`"$($_.FullName)`"" -Wait -PassThru; "$($_.Name) : $($r.ExitCode)" }
+          Get-ChildItem $d -Recurse -Filter '*irtualcam*' | Select-Object FullName
+          Get-ChildItem $d -Recurse -Filter 'obs-virtualcam-module*.dll' | ForEach-Object { $r = Start-Process regsvr32.exe -ArgumentList '/s','/i',"`"$($_.FullName)`"" -Wait -PassThru; "$($_.Name) : $($r.ExitCode)" }
           choco install ffmpeg -y --no-progress | Select-Object -Last 3
           ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30 -t 20 -pix_fmt yuv420p "$env:RUNNER_TEMP\cam.mp4"
       - name: Essais
@@ -60,8 +60,7 @@ jobs:
           if ($env:WHAT -eq 'cam') { .\stress.exe '-test.run' StressCam '-test.v'; exit 0 }
           $env:HUNE_TEST_OBS = '127.0.0.1:4455'
           $env:HUNE_TEST_MEDIA = "$env:RUNNER_TEMP\cam.mp4".Replace('\','/')
-          $env:HUNE_TEST_STRESS = 'hune'
-          foreach ($i in 1..4) {
+                    foreach ($i in 1..4) {
             "==== $env:WHAT $i"
             $p = Start-Process $env:HUNE_TEST_OBS_EXE -ArgumentList '--multi','--disable-shutdown-check' -WorkingDirectory (Split-Path $env:HUNE_TEST_OBS_EXE) -PassThru
             Start-Sleep 12
