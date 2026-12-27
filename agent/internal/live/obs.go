@@ -30,6 +30,8 @@ type OBS struct {
 	chatPage      string // adresse de la page de chat servie par Hune, clé comprise (chat.go)
 	challengePage string // celle du défi
 	decorDir      string // images des contours et des fondus (decor.go)
+
+	decorMu, behindMu sync.Mutex // un seul habillage, un seul fond à la fois
 }
 
 func NewOBS(addr, password string) *OBS { return &OBS{addr: addr, password: password} }

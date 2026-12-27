@@ -476,7 +476,7 @@ func (o *OBS) State(ctx context.Context) (OBSState, error) {
 					kept, files, found := o.decorOf(ctx, r.Name)
 					if !found {
 						kept.Decor = noDecor
-					} else if !allExist(files) { // images effacées : redessinées
+					} else if !kept.plain() && !allExist(files) { // images effacées : redessinées
 						_ = o.decorate(ctx, r.Name, kept.Decor, r.Transform)
 					}
 					d = &kept.Decor

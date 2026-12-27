@@ -147,24 +147,45 @@ type decorKept struct {
 	Frame string `json:"frame"` // empreinte de ce qui est dessiné
 }
 
-func (o *OBS) decorOf(ctx context.Context, source string) (kept decorKept, files []string, found bool) {
+// obsFilter : un filtre posé sur une source, dans l'ordre où OBS les applique.
+type obsFilter struct {
+	Name     string `json:"filterName"`
+	Kind     string `json:"filterKind"`
+	Enabled  bool   `json:"filterEnabled"`
+	Settings struct {
+		Hune string `json:"hune"`
+		Path string `json:"image_path"`
+	} `json:"filterSettings"`
+}
+
+func (o *OBS) filters(ctx context.Context, source string) ([]obsFilter, error) {
 	var v struct {
-		Filters []struct {
-			Name     string `json:"filterName"`
-			Settings struct {
-				Hune string `json:"hune"`
-				Path string `json:"image_path"`
-			} `json:"filterSettings"`
-		} `json:"filters"`
+		Filters []obsFilter `json:"filters"`
 	}
-	if o.Request(ctx, "GetSourceFilterList", map[string]any{"sourceName": source}, &v) != nil {
+	err := o.Request(ctx, "GetSourceFilterList", map[string]any{"sourceName": source}, &v)
+	return v.Filters, err
+}
+
+func (o *OBS) enableFilter(ctx context.Context, source, name string, on bool) error {
+	return o.Request(ctx, "SetSourceFilterEnabled", map[string]any{"sourceName": source, "filterName": name, "filterEnabled": on}, nil)
+}
+
+func (o *OBS) decorOf(ctx context.Context, source string) (kept decorKept, files []string, found bool) {
+	list, err := o.filters(ctx, source)
+	if err != nil {
 		return kept, nil, false
 	}
-	for _, f := range v.Filters {
+	return readDecor(list)
+}
+
+func readDecor(list []obsFilter) (kept decorKept, files []string, found bool) {
+	for _, f := range list {
 		if f.Name != filterCut && f.Name != filterRing && f.Name != filterShape {
 			continue
 		}
-		files = append(files, f.Settings.Path)
+		if f.Settings.Path != "" { // vide : filtre au repos
+			files = append(files, f.Settings.Path)
+		}
 		if f.Name == filterShape && json.Unmarshal([]byte(f.Settings.Hune), &kept) == nil && kept.valid() {
 			found = true
 		}
@@ -173,6 +194,10 @@ func (o *OBS) decorOf(ctx context.Context, source string) (kept decorKept, files
 }
 
 // decorate habille une source comme elle est vue dans la scène (coupe et étirement compris).
+//
+// Hune n'enlève JAMAIS un filtre d'OBS : si OBS dessine la source à cet instant, il s'arrête net
+// (obs_source_skip_video_filter lit un filtre qui n'a plus de source ; reproduit avec OBS 32).
+// Les trois filtres sont posés une fois, dans l'ordre, puis mis au repos quand ils ne servent plus.
 func (o *OBS) decorate(ctx context.Context, source string, d Decor, t transform) error {
 	if !d.valid() {
 		return errors.New("habillage invalide")
@@ -180,12 +205,16 @@ func (o *OBS) decorate(ctx context.Context, source string, d Decor, t transform)
 	if d.Fade > 0 { // un contour se perdrait dans le fondu
 		d.Border = 0
 	}
-	kept, old, had := o.decorOf(ctx, source)
+	o.decorMu.Lock() // un habillage à la fois : la page en envoie plusieurs de suite
+	defer o.decorMu.Unlock()
+	list, err := o.filters(ctx, source)
+	if err != nil {
+		return err
+	}
+	kept, old, had := readDecor(list)
 	if d.plain() {
-		for _, name := range []string{filterCut, filterRing, filterShape} {
-			if err := o.dropFilter(ctx, source, name); err != nil {
-				return err
-			}
+		if err := o.dress(ctx, source, list, []layer{{name: filterCut}, {name: filterRing}, {name: filterShape}}, decorKept{Decor: d}); err != nil {
+			return err
 		}
 		o.forget(old, nil)
 		return nil
@@ -206,70 +235,81 @@ func (o *OBS) decorate(ctx context.Context, source string, d Decor, t transform)
 	}
 
 	cut, ring, shape := d.shapes(f)
-	type layer struct {
-		name, effect string
-		img          image.Image
-	}
-	layers := []layer{{filterShape, "mask_alpha_filter.effect", shape}}
-	if d.Border > 0 {
-		layers = []layer{{filterCut, "blend_mul_filter.effect", cut}, {filterRing, "blend_add_filter.effect", ring}, layers[0]}
+	layers := []layer{{name: filterCut, img: cut}, {name: filterRing, img: ring}, {name: filterShape, img: shape}}
+	if d.Border == 0 {
+		layers[0].img, layers[1].img = nil, nil
 	}
 	var files []string
-	for i, l := range layers {
-		file := filepath.Join(o.decorDir, "decor-"+mark+"-"+strconv.Itoa(i)+".png")
+	for i := range layers {
+		l := &layers[i]
+		if l.img == nil {
+			continue
+		}
+		l.file = filepath.Join(o.decorDir, "decor-"+mark+"-"+strconv.Itoa(i)+".png")
 		var b bytes.Buffer
 		if err := (&png.Encoder{CompressionLevel: png.BestSpeed}).Encode(&b, l.img); err != nil {
 			return err
 		}
-		if os.MkdirAll(o.decorDir, 0o700) != nil || safefile.Write(file, b.Bytes(), 0o600) != nil {
+		if os.MkdirAll(o.decorDir, 0o700) != nil || safefile.Write(l.file, b.Bytes(), 0o600) != nil {
 			return errors.New("impossible d’enregistrer l’image")
 		}
-		files = append(files, file)
+		files = append(files, l.file)
 	}
-	if d.Border == 0 {
-		for _, name := range []string{filterCut, filterRing} {
-			if err := o.dropFilter(ctx, source, name); err != nil {
-				return err
-			}
-		}
-	}
-	note, _ := json.Marshal(decorKept{d, mark})
-	for i, l := range layers {
-		// hune : OBS garde les réglages qu'il ne connaît pas, et les rend tels quels
-		settings := map[string]any{"type": l.effect, "image_path": filepath.ToSlash(files[i]), "stretch": true, "opacity": 1.0, "color": 0xFFFFFF, "hune": string(note)}
-		ref := map[string]any{"sourceName": source, "filterName": l.name, "filterSettings": settings}
-		err := o.Request(ctx, "SetSourceFilterSettings", ref, nil)
-		if isGone(err) {
-			ref["filterKind"] = "mask_filter_v2"
-			err = o.Request(ctx, "CreateSourceFilter", ref, nil)
-		}
-		if err != nil {
-			return err
-		}
-	}
-	if d.Border > 0 && had { // un contour ajouté après coup passe avant la forme, qui découpe les coins
-		var v struct {
-			Filters []struct {
-				Name string `json:"filterName"`
-			} `json:"filters"`
-		}
-		if err := o.Request(ctx, "GetSourceFilterList", map[string]any{"sourceName": source}, &v); err != nil {
-			return err
-		}
-		if err := o.Request(ctx, "SetSourceFilterIndex", map[string]any{"sourceName": source, "filterName": filterShape, "filterIndex": len(v.Filters) - 1}, nil); err != nil {
-			return err
-		}
+	if err := o.dress(ctx, source, list, layers, decorKept{d, mark}); err != nil {
+		return err
 	}
 	o.forget(old, files)
 	return nil
 }
 
-func (o *OBS) dropFilter(ctx context.Context, source, name string) error {
-	err := o.Request(ctx, "RemoveSourceFilter", map[string]any{"sourceName": source, "filterName": name}, nil)
-	if isGone(err) {
-		return nil
+// layer : un des trois filtres de l'habillage ; sans image, il se repose.
+type layer struct {
+	name, file string
+	img        image.Image
+}
+
+var effects = map[string]string{filterCut: "blend_mul_filter.effect", filterRing: "blend_add_filter.effect", filterShape: "mask_alpha_filter.effect"}
+
+// dress donne leurs images aux trois filtres, en posant ceux qui manquent.
+func (o *OBS) dress(ctx context.Context, source string, list []obsFilter, layers []layer, kept decorKept) error {
+	at := func(name string) int { return slices.IndexFunc(list, func(f obsFilter) bool { return f.Name == name }) }
+	if kept.plain() && !slices.ContainsFunc(layers, func(l layer) bool { return at(l.name) >= 0 }) {
+		return nil // jamais habillée
 	}
-	return err
+	note, _ := json.Marshal(kept)
+	for _, l := range layers {
+		on, i := l.file != "", at(l.name)
+		if !on && i >= 0 && list[i].Enabled { // au repos avant de perdre son image
+			if err := o.enableFilter(ctx, source, l.name, false); err != nil {
+				return err
+			}
+		}
+		// hune : OBS garde les réglages qu'il ne connaît pas, et les rend tels quels
+		settings := map[string]any{"type": effects[l.name], "image_path": filepath.ToSlash(l.file), "stretch": true, "opacity": 1.0, "color": 0xFFFFFF, "hune": string(note)}
+		ref := map[string]any{"sourceName": source, "filterName": l.name, "filterSettings": settings}
+		request := "SetSourceFilterSettings"
+		if i < 0 {
+			request, ref["filterKind"] = "CreateSourceFilter", "mask_filter_v2"
+		}
+		if err := o.Request(ctx, request, ref, nil); err != nil {
+			return err
+		}
+		if i < 0 && !on || on && i >= 0 && !list[i].Enabled {
+			if err := o.enableFilter(ctx, source, l.name, on); err != nil {
+				return err
+			}
+		}
+	}
+	// La forme découpe les coins : elle passe après le contour. Le seul cas à ranger est une
+	// source habillée avant le 27 déc. 2026, où la forme pouvait être posée seule.
+	if shape := at(filterShape); shape >= 0 && (at(filterCut) < 0 || at(filterRing) < 0 || shape < at(filterRing)) {
+		now, err := o.filters(ctx, source)
+		if err != nil {
+			return err
+		}
+		return o.Request(ctx, "SetSourceFilterIndex", map[string]any{"sourceName": source, "filterName": filterShape, "filterIndex": len(now) - 1}, nil)
+	}
+	return nil
 }
 
 // forget efface les images remplacées, seulement celles que Hune a dessinées dans son dossier.

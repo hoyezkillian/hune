@@ -192,7 +192,7 @@ func TestBehindWithRealOBS(t *testing.T) {
 	if left, _ := os.ReadDir(o.decorDir); len(left) > 0 {
 		t.Errorf("images laissées : %v", left)
 	}
-	if err := o.cut(ctx, cam.Name, Behind{Method: "nvidia"}, nil); err == nil {
+	if err := o.cut(ctx, cam.Name, Behind{Method: "nvidia"}); err == nil {
 		t.Error("un filtre absent doit être refusé")
 	}
 	set(BehindChange{Behind: greenScreen, file: save(filepath.Join(o.decorDir, "photo.png"), red, red)})

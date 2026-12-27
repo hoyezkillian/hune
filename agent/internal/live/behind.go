@@ -27,6 +27,8 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
+	"strings"
 
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
@@ -122,6 +124,8 @@ func (o *OBS) behindOf(ctx context.Context, source string) (*behindKept, error) 
 
 // setBehind pose, change ou enlève la photo derrière une webcam, dans toutes les scènes où elle est.
 func (o *OBS) setBehind(ctx context.Context, scene string, it rawItem, c BehindChange) error {
+	o.behindMu.Lock()
+	defer o.behindMu.Unlock()
 	old, err := o.behindOf(ctx, it.Name)
 	if err != nil {
 		return err
@@ -135,7 +139,7 @@ func (o *OBS) setBehind(ctx context.Context, scene string, it rawItem, c BehindC
 		}
 		o.forgetPhoto(old.Photo)
 		o.forgetPhoto(old.file)
-		return o.dropFilter(ctx, it.Name, filterBack)
+		return o.cut(ctx, it.Name, Behind{Method: "none"})
 	}
 	if !c.valid() {
 		return errors.New("réglage du fond invalide")
@@ -153,7 +157,7 @@ func (o *OBS) setBehind(ctx context.Context, scene string, it rawItem, c BehindC
 	if next.Photo == "" {
 		return errors.New("choisis d’abord une photo")
 	}
-	if err := o.cut(ctx, it.Name, c.Behind, old); err != nil {
+	if err := o.cut(ctx, it.Name, c.Behind); err != nil {
 		return err
 	}
 	if err := o.drawBehind(ctx, scene, it, &next); err != nil {
@@ -175,13 +179,29 @@ func (o *OBS) setBehind(ctx context.Context, scene string, it rawItem, c BehindC
 }
 
 // cut pose le filtre qui retire le fond, en premier : l'habillage passe après.
-func (o *OBS) cut(ctx context.Context, source string, b Behind, old *behindKept) error {
+// Changer de façon met l'ancien filtre au repos, sans jamais l'enlever (voir decorate).
+func (o *OBS) cut(ctx context.Context, source string, b Behind) error {
 	if b.Method != "none" && !slices.Contains(o.cuts(ctx), b.Method) {
 		return errors.New("cet OBS ne sait pas encore retirer le fond ainsi : installe d’abord ce qu’il faut, puis relance OBS")
 	}
-	if old == nil || old.Method != b.Method {
-		if err := o.dropFilter(ctx, source, filterBack); err != nil {
-			return err
+	list, err := o.filters(ctx, source)
+	if err != nil {
+		return err
+	}
+	kind := cutters[b.Method] // vide pour « none »
+	var mine *obsFilter
+	taken := map[string]bool{}
+	for i, f := range list {
+		if !strings.HasPrefix(f.Name, filterBack) {
+			continue
+		}
+		taken[f.Name] = true
+		if f.Kind == kind && mine == nil {
+			mine = &list[i]
+		} else if f.Enabled {
+			if err := o.enableFilter(ctx, source, f.Name, false); err != nil {
+				return err
+			}
 		}
 	}
 	if b.Method == "none" {
@@ -191,16 +211,23 @@ func (o *OBS) cut(ctx context.Context, source string, b Behind, old *behindKept)
 	if b.Method == "green" {
 		settings = map[string]any{"key_color_type": b.Color, "similarity": b.Tolerance * 10, "smoothness": 80, "spill": 100}
 	}
-	ref := map[string]any{"sourceName": source, "filterName": filterBack, "filterSettings": settings}
-	err := o.Request(ctx, "SetSourceFilterSettings", ref, nil)
-	if isGone(err) {
-		ref["filterKind"] = cutters[b.Method]
-		if err = o.Request(ctx, "CreateSourceFilter", ref, nil); err != nil {
+	if mine != nil {
+		if err := o.Request(ctx, "SetSourceFilterSettings", map[string]any{"sourceName": source, "filterName": mine.Name, "filterSettings": settings}, nil); err != nil || mine.Enabled {
 			return err
 		}
-		err = o.Request(ctx, "SetSourceFilterIndex", map[string]any{"sourceName": source, "filterName": filterBack, "filterIndex": 0}, nil)
+		return o.enableFilter(ctx, source, mine.Name, true)
 	}
-	return err
+	name := filterBack
+	for i := 2; taken[name]; i++ {
+		name = filterBack + " - " + strconv.Itoa(i)
+	}
+	if err := o.Request(ctx, "CreateSourceFilter", map[string]any{"sourceName": source, "filterName": name, "filterKind": kind, "filterSettings": settings}, nil); err != nil {
+		return err
+	}
+	if len(list) == 0 {
+		return nil
+	}
+	return o.Request(ctx, "SetSourceFilterIndex", map[string]any{"sourceName": source, "filterName": name, "filterIndex": 0}, nil)
 }
 
 // drawBehind recadre la photo à la forme de la webcam, avec son habillage, et la donne à OBS.
