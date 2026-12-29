@@ -23,7 +23,7 @@ import (
 	"github.com/hoyezkillian/hune/agent/internal/safefile"
 )
 
-// Types de notifications : chacun se coupe à part dans la page (modules/notices/popups.ts).
+// Types de notifications : chacun se coupe à part dans la page (modules/notices/popupList.ts).
 const (
 	KindReminder = "reminder"
 	KindAlert    = "alert" // un problème sur le PC

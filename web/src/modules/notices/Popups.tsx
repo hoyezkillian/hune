@@ -9,7 +9,7 @@ import type { Notice, NoticeFeed } from '../../core/types'
 import { openNews } from '../news/news'
 import { dueText } from '../reminders/when'
 import { useGuide } from '../setup/guide'
-import { allowed, closePopup, MAX_SHOWN, popup, staysFor, usePopups, type Popup } from './popups'
+import { allowed, closePopup, MAX_SHOWN, popup, staysFor, usePopups, type Popup } from './popupList'
 import './notices.css'
 
 const EVERY = 3_000

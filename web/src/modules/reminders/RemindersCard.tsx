@@ -8,7 +8,7 @@ import { addReminder, isLive, removeReminder, saveNoticeSettings, snoozeReminder
 import type { NoticeSettings, Reminder } from '../../core/types'
 import { useBlock } from '../overview/blockContext'
 import { Choice, Row } from '../settings/fields'
-import { allowed } from '../notices/popups'
+import { allowed } from '../notices/popupList'
 import { dayText, howText, localValue, nextHour, repeatText } from './when'
 import './reminders.css'
 

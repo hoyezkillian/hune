@@ -2,7 +2,7 @@
 import { Card } from '../../components/ui'
 import { setPrefs, usePrefs, type PopupKind, type PopupPlace } from '../../core/prefs'
 import { Choice, Row } from '../settings/fields'
-import { popup } from './popups'
+import { popup } from './popupList'
 
 const onOff = [{ value: true, text: 'Oui' }, { value: false, text: 'Non' }]
 const places: { value: PopupPlace; text: string }[] = [{ value: 'br', text: 'Bas droite' }, { value: 'bl', text: 'Bas gauche' }, { value: 'tr', text: 'Haut droite' }]

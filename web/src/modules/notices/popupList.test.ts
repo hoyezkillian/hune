@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defaultPrefs, parsePrefs, type Prefs } from '../../core/prefs'
-import { allowed, closePopup, popup, shownPopups, staysFor } from './popups'
+import { allowed, closePopup, popup, shownPopups, staysFor } from './popupList'
 
 const ids = () => shownPopups().map((p) => p.id)
 
