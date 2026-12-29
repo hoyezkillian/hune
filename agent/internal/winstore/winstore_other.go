@@ -7,7 +7,7 @@ import "github.com/hoyezkillian/hune/agent/internal/env"
 // Family : hors Windows, HUNE_STORE=1 fait semblant, pour voir l'interface de la version du Store.
 func Family() string {
 	if env.Get("HUNE_STORE") == "1" {
-		return "Hune.Essai"
+		return "14047Hune.Hune"
 	}
 	return ""
 }
