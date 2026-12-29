@@ -31,6 +31,10 @@
   <Capabilities>
     <Capability Name="internetClient" />
     <rescap:Capability Name="runFullTrust" />
+    <!-- Micro (« Parler à Hune ») et caméra virtuelle d'OBS (aperçu) : Windows montre alors Hune dans
+         Paramètres > Confidentialité, où chacun peut les couper. -->
+    <DeviceCapability Name="microphone" />
+    <DeviceCapability Name="webcam" />
   </Capabilities>
 
   <Applications>

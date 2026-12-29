@@ -1,0 +1,60 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Hune</title>
+<style>
+  __FONTS__
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; overflow: hidden; background: transparent; }
+  #back { position: fixed; }
+  #in svg { position: fixed; inset: 0; }
+  @keyframes pop { 30% { opacity: .25; } }
+  .is-new { animation: pop .5s ease-out; }
+</style>
+</head>
+<body>
+<img id="back" alt="" hidden><div id="in"></div>
+<script type="module" nonce="__NONCE__">
+__DRAW__
+const words = __WORDS__
+const q = new URLSearchParams(location.search), key = encodeURIComponent(q.get('k'))
+const box = document.getElementById('in'), back = document.getElementById('back')
+const pen = document.createElement('canvas').getContext('2d')
+const measure = (t, font, weight) => { pen.font = `${weight} 100px ${font}`; return pen.measureText(t).width }
+const hour = () => new Date().toLocaleTimeString(words.locale, { hour: '2-digit', minute: '2-digit' })
+let view = null, at = 0
+const elapsed = () => view.elapsedMs + (view.running ? performance.now() - at : 0)
+
+function draw() {
+  if (!view) return
+  const before = new Map([...box.querySelectorAll('[data-id]')].map((g) => [g.dataset.id, g.textContent]))
+  const out = drawPanel({ ...view, elapsedMs: elapsed() }, innerWidth, innerHeight, words, measure, { hour: hour() })
+  // L'image de fond reste en place : une image animée ne repart pas de zéro à chaque point compté.
+  const src = view.picture.id ? `/challenge-obs/image?k=${key}&v=${view.picture.id}` : ''
+  back.hidden = !src
+  if (src && back.getAttribute('src') !== src) back.src = src
+  Object.assign(back.style, { left: `${out.frame.x}px`, top: `${out.frame.y}px`, width: `${out.frame.w}px`, height: `${out.frame.h}px`, borderRadius: `${out.radius}px` })
+  box.innerHTML = out.svg
+  for (const i of box.querySelectorAll('image')) i.onerror = () => i.remove() // les initiales du jeu sont dessous
+  for (const g of box.querySelectorAll('[data-id]')) if (before.has(g.dataset.id) && !g.querySelector('[data-live]') && before.get(g.dataset.id) !== g.textContent) g.classList.add('is-new')
+}
+
+setInterval(() => {
+  if (!view) return
+  for (const t of box.querySelectorAll('[data-live]')) {
+    const next = t.dataset.live === 'clock' ? clockText(elapsed()) : hour()
+    if (t.textContent !== next) t.textContent = next
+  }
+}, 250)
+addEventListener('resize', draw)
+document.fonts.addEventListener('loadingdone', draw)
+function connect() {
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/challenge/overlay?k=${key}&id=${encodeURIComponent(q.get('id') || '')}`)
+  ws.onmessage = (e) => { view = JSON.parse(e.data); at = performance.now(); draw() }
+  ws.onclose = () => setTimeout(connect, 2000) // Hune fermé ou relancé : le défi reste affiché
+}
+connect()
+</script>
+</body>
+</html>

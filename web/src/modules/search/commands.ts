@@ -7,8 +7,8 @@ import type { Route } from '../../App'
 import { isStore } from '../../core/edition'
 import type { Prefs } from '../../core/prefs'
 
-export type IconName = 'grid' | 'shield' | 'server' | 'broom' | 'twitch' | 'gamepad' | 'scissors' | 'gear' | 'sliders' | 'theme' | 'archive' | 'bolt' | 'wrench' | 'help'
-export type ActionName = 'theme' | 'text' | 'text-small' | 'menu' | 'motion' | 'ascii' | 'hints' | 'edit-menu' | 'tour'
+export type IconName = 'grid' | 'shield' | 'server' | 'broom' | 'twitch' | 'gamepad' | 'scissors' | 'gear' | 'sliders' | 'theme' | 'archive' | 'bolt' | 'wrench' | 'help' | 'lookout' | 'bell'
+export type ActionName = 'theme' | 'text' | 'text-small' | 'menu' | 'motion' | 'ascii' | 'hints' | 'edit-menu' | 'tour' | 'assistant-tour' | 'news'
 
 export interface Command {
   id: string
@@ -27,6 +27,7 @@ export interface Command {
 
 export const pages: Command[] = [
   { id: 'overview', title: 'Vue d’ensemble', sub: 'Ton résumé du jour', words: 'accueil overview tableau bord resume dashboard debut widgets', icon: 'grid', route: 'overview' },
+  { id: 'assistant', title: 'Assistant', sub: 'Demande, il s’en occupe', words: 'ia intelligence artificielle parler discuter question poser demander aide aider robot chat chatgpt', icon: 'lookout', route: 'assistant' },
   { id: 'modes', title: 'Modes', sub: 'Jeu, travail, soirée', words: 'mode ouvrir fermer applis applications logiciels programmes preparer pc clic automatique', icon: 'bolt', route: 'modes' },
   { id: 'tools', title: 'Outils', sub: 'Compresser, convertir', words: 'outil fichier fichiers petits utilitaires', icon: 'wrench', route: 'tools' },
   { id: 'security', title: 'HUNE Security', sub: 'Protection, arnaques', words: 'securite protection danger connexions alertes antivirus', icon: 'shield', route: 'security' },
@@ -36,18 +37,29 @@ export const pages: Command[] = [
   { id: 'stream', title: 'HUNE Studio', sub: 'Tes lives Twitch', words: 'stream streamer twitch chaine planning statistiques stats vues viewers spectateurs abonnes followers', icon: 'twitch', route: 'stream' },
   { id: 'gaming', title: 'HUNE Gaming', sub: 'Tes jeux, tes tutos', words: 'jeux jeu jouer steam', icon: 'gamepad', route: 'gaming' },
   { id: 'editor', title: 'HUNE Editor', sub: 'Monter tes vidéos', words: 'montage monter video videos editeur couper decouper clip vod', icon: 'scissors', route: 'editor' },
-  { id: 'settings', title: 'Réglages', sub: 'Affichage et confort', words: 'parametres options preferences configuration configurer', icon: 'gear', route: 'settings' },
+  { id: 'settings', title: 'Réglages', sub: 'Tout régler au même endroit', words: 'parametres options preferences configuration configurer', icon: 'gear', route: 'settings' },
   { id: 'setup', title: 'Premier lancement', sub: 'Brancher tes services pas à pas', words: 'installer configurer configuration brancher connecter commencer assistant aide discord twitch steam ia', icon: 'sliders', route: 'setup' },
 ]
 
 const places: Command[] = [
   // Vue d'ensemble
-  { id: 'customize', title: 'Choisir ce que j’affiche à l’accueil', sub: 'Vue d’ensemble', words: 'personnaliser widgets cartes blocs deplacer glisser ranger ordre masquer ajouter', icon: 'grid', route: 'overview', anchors: ['customize'] },
+  { id: 'customize', title: 'Choisir ce que j’affiche à l’accueil', sub: 'Vue d’ensemble', words: 'personnaliser widgets cartes blocs deplacer glisser ranger ordre masquer ajouter agrandir reduire taille couleur renommer colonnes espace horloge heure', icon: 'grid', route: 'overview', anchors: ['customize'] },
+  { id: 'note', title: 'Noter quelque chose', sub: 'Vue d’ensemble', words: 'note pense bete memo liste courses', icon: 'grid', route: 'overview', anchors: ['note', 'customize'] },
+  { id: 'reminders', title: 'Voir ou ajouter un rappel', sub: 'Réglages', words: 'rappel rappels rappeler prevenir heure alarme minuteur reveil notification windows jeu oublier', icon: 'bell', route: 'settings', anchors: ['reminders'] },
+  { id: 'popups', title: 'Régler les petites notifications de Hune', sub: 'Réglages', words: 'pop up popup popups notification notifications coin activer desactiver couper bulle message', icon: 'bell', route: 'settings', anchors: ['popups'] },
+  { id: 'links', title: 'Ouvrir mes sites préférés', sub: 'Vue d’ensemble', words: 'liens favoris sites raccourcis internet adresse ajouter', icon: 'grid', route: 'overview', anchors: ['links', 'customize'] },
   { id: 'brief', title: 'Lire mon brief du matin', sub: 'Vue d’ensemble', words: 'resume journee jour actualiser nouvelles', icon: 'grid', route: 'overview', anchors: ['brief'] },
   { id: 'brief-setup', title: 'Changer l’heure du brief du matin', sub: 'Vue d’ensemble', words: 'regler reglages horaire discord', icon: 'grid', route: 'overview', anchors: ['brief-setup', 'brief'] },
   { id: 'colors', title: 'Changer les couleurs de Hune', sub: 'Réglages', words: 'theme themes fond arriere plan degrade palette couleur bleu violet rose rouge orange vert ocean aurore personnaliser apparence', icon: 'theme', route: 'settings', anchors: ['colors'] },
-  { id: 'language', title: 'Mettre Hune en anglais ou en français', sub: 'Réglages', words: 'langue langues changer anglais francais english french language traduire traduction', icon: 'gear', route: 'settings', anchors: ['language'] },
-  { id: 'autostart', title: 'Lancer Hune au démarrage de Windows', sub: 'Réglages', words: 'demarrer demarrage automatique automatiquement tout seul allumer allumage ordinateur pc session ouvrir', icon: 'gear', route: 'settings', anchors: ['startup'] },
+  { id: 'language', title: 'Mettre Hune en anglais ou en français', sub: 'Réglages', words: 'langue langues changer anglais francais english french language traduire traduction', icon: 'gear', route: 'settings', anchors: ['general'] },
+  { id: 'autostart', title: 'Lancer Hune au démarrage de Windows', sub: 'Réglages', words: 'demarrer demarrage automatique automatiquement tout seul allumer allumage ordinateur pc session ouvrir', icon: 'gear', route: 'settings', anchors: ['general'] },
+  { id: 'admin', title: 'Relancer Hune en administrateur', sub: 'Réglages', words: 'admin administrateur mode droits relancer redemarrer windows autorisation fps', icon: 'gear', route: 'settings', anchors: ['general'] },
+  { id: 'voice', title: 'Parler à l’Assistant au micro', sub: 'Réglages', words: 'micro microphone voix vocal vocale dicter dictee parler ecouter oral commande raccourci jeu', icon: 'lookout', route: 'settings', anchors: ['voice'] },
+  { id: 'voice-test', title: 'Tester mon micro', sub: 'Réglages', words: 'micro microphone test essai essayer entend entendre voix marche casque volume', icon: 'lookout', route: 'settings', anchors: ['voice-test', 'voice'] },
+  { id: 'ai-setup', title: 'Brancher une IA à Hune', sub: 'Réglages', words: 'connecter relier choisir changer regler cle api ollama claude abonnement openrouter mistral groq chatgpt gratuit gratuite intelligence artificielle assistant modele', icon: 'lookout', route: 'settings', anchors: ['ai'] },
+  { id: 'accounts', title: 'Voir et relier mes comptes', sub: 'Réglages', words: 'compte comptes services connecter brancher deconnecter lier twitch obs steam youtube tiktok connexions', icon: 'gear', route: 'settings', anchors: ['accounts'] },
+  { id: 'server', title: 'Voir mon serveur à côté de mon PC', sub: 'Réglages', words: 'serveur maison homelab linux debian raspberry nas ssh relier connecter ajouter machine distance acer afficher masquer deux ensemble', icon: 'server', route: 'settings', anchors: ['server', 'accounts'] },
+  { id: 'editor-folders', title: 'Choisir les dossiers de mes vidéos', sub: 'Réglages', words: 'dossier emplacement enregistrements obs musiques exports montages changer ranger disque', icon: 'gear', route: 'settings', anchors: ['editor-folders'] },
   { id: 'transfer', title: 'Sauvegarder ou retrouver mes réglages', sub: 'Réglages', words: 'sauvegarde enregistrer exporter importer export import recuperer restaurer transferer copier nouveau pc ordinateur portable changer appareil reinstaller desinstaller configuration profil synchroniser compte', icon: 'archive', route: 'settings', anchors: ['transfer'] },
   { id: 'edition', title: 'Voir ce que la version complète de Hune fait en plus', sub: 'Réglages', words: 'store boutique site complet manque fps images par seconde admin administrateur bloquer adresse ip pare feu mots de passe rates difference', icon: 'gear', route: 'settings', anchors: ['edition'] },
   { id: 'privacy', title: 'Savoir ce que Hune fait de mes données', sub: 'Réglages', words: 'confidentialite vie privee donnees personnelles rgpd envoi internet collecte espionne securite', icon: 'shield', route: 'settings', anchors: ['privacy'] },
@@ -99,6 +111,12 @@ const places: Command[] = [
   { id: 'live-setup', title: 'Connecter OBS', sub: 'Studio, Scènes OBS', words: 'brancher regler reglages websocket lier', icon: 'twitch', route: 'stream', anchors: ['obs-scenes'] },
   { id: 'live-announce', title: 'Annoncer mes lives sur Discord', sub: 'Studio, Mode Live', words: 'annonce alerte webhook prevenir message rapport reglages', icon: 'twitch', route: 'stream', anchors: ['live-setup', 'live', 'twitch-needed'] },
   { id: 'obs-scenes', title: 'Changer de scène OBS', sub: 'Studio, Scènes OBS', words: 'scenes scene afficher montrer pause discussion webcam camera placer source texte image overlay', icon: 'twitch', route: 'stream', anchors: ['obs-scenes'] },
+  { id: 'obs-chat', title: 'Montrer mon chat Twitch aux viewers', sub: 'Studio, Scènes OBS', words: 'chat tchat afficher incruster spectateurs viewers overlay messages scene obs live', icon: 'twitch', route: 'stream', anchors: ['obs-scenes'] },
+  { id: 'obs-size', title: 'Changer la taille d’un élément de ma scène', sub: 'Studio, Scènes OBS', words: 'taille largeur hauteur couper rogner etirer recadrer agrandir webcam camera image cote obs scene', icon: 'twitch', route: 'stream', anchors: ['obs-scenes'] },
+  { id: 'obs-style', title: 'Décorer ma webcam ou mon chat', sub: 'Studio, Scènes OBS', words: 'contour bordure cadre bulle bulles rond ronde arrondi coins fondu degrade transparence opacite style couleur webcam camera image chat tchat obs scene', icon: 'twitch', route: 'stream', anchors: ['obs-scenes'] },
+  { id: 'obs-challenge', title: 'Montrer mon défi aux viewers', sub: 'Studio, Scènes OBS', words: 'defi challenge composer personnaliser creer importer mon panneau image modele victoires defaites score objectif barre speedrun run no death sans mourir boss battus morts compteur tentative chrono timer souls panneau integration overlay obs scene', icon: 'twitch', route: 'stream', anchors: ['obs-scenes'] },
+  { id: 'obs-favorites', title: 'Choisir mes scènes favorites', sub: 'Studio, Scènes OBS', words: 'favoris favorite etoile preferees garder scene avance preparer live obs', icon: 'twitch', route: 'stream', anchors: ['obs-scenes'] },
+  { id: 'obs-order', title: 'Ranger mes scènes dans l’ordre', sub: 'Studio, Scènes OBS', words: 'ordre ranger trier deplacer glisser bouger organiser avant apres premiere scene obs', icon: 'twitch', route: 'stream', anchors: ['obs-scenes'] },
   { id: 'obs-video', title: 'Voir mon live en vidéo plus fluide et plus nette', sub: 'Studio, Scènes OBS', words: 'apercu retour ecran lent saccade lag qualite floue net camera virtuelle obs', icon: 'twitch', route: 'stream', anchors: ['obs-scenes'] },
   { id: 'obs-mini', title: 'Garder mon live visible en petit', sub: 'Studio, Scènes OBS', words: 'mini fenetre lecteur coin angle flottant retour apercu youtube naviguer pip obs stream', icon: 'twitch', route: 'stream', anchors: ['obs-scenes'] },
   { id: 'chat', title: 'Lire mon chat Twitch', sub: 'Studio, En live', words: 'chat tchat messages message viewers spectateurs parler petit coin flottant twitch live', icon: 'twitch', route: 'stream', anchors: ['chat', 'twitch-needed'] },
@@ -115,13 +133,15 @@ const places: Command[] = [
   { id: 'twitch-setup', title: 'Connecter ma chaîne Twitch', sub: 'Studio', words: 'brancher compte regler reglages lier', icon: 'twitch', route: 'stream', anchors: ['twitch-setup'] },
   // Gaming
   { id: 'panel', title: 'Afficher Hune par-dessus mon jeu', sub: 'Gaming, En jeu', words: 'overlay superposition panneau dessus devant fenetre jeu alt tab raccourci fps performances', icon: 'gamepad', route: 'gaming', anchors: ['panel'] },
+  { id: 'obs-behind', title: 'Mettre une photo derrière moi à la webcam', sub: 'Studio, Scènes OBS', words: 'fond arriere plan derriere photo image background vert ecran detourer flou webcam camera remplacer changer cacher chambre obs scene', icon: 'twitch', route: 'stream', anchors: ['obs-scenes'] },
+  { id: 'panel-look', title: 'Personnaliser la vignette par-dessus mon jeu', sub: 'Gaming, En jeu', words: 'overlay panneau fond noir blanc theme couleur opacite transparent transparence taille agrandir camera webcam retour chat stats processeur memoire masquer', icon: 'gamepad', route: 'gaming', anchors: ['panel'] },
   { id: 'mixer', title: 'Régler le son de chaque appli', sub: 'Gaming, En jeu', words: 'volume mixer melangeur baisser monter couper musique spotify discord son bruit application', icon: 'gamepad', route: 'gaming', anchors: ['panel'] },
   { id: 'tonight', title: 'Choisir à quoi jouer ce soir', sub: 'Gaming', words: 'joue idee suggestion ennui quel jeu proposer conseil', icon: 'gamepad', route: 'gaming', anchors: ['tonight'] },
   { id: 'deals', title: 'Voir les promos de mes envies Steam', sub: 'Gaming', words: 'promo promotion solde soldes reduction prix pas cher acheter liste souhaits wishlist jeux', icon: 'gamepad', route: 'gaming', anchors: ['deals'] },
   { id: 'library', title: 'Voir tous mes jeux', sub: 'Gaming', words: 'bibliotheque steam liste jeu', icon: 'gamepad', route: 'gaming', anchors: ['library'] },
   { id: 'sessions', title: 'Voir mon temps de jeu', sub: 'Gaming', words: 'heures parties sessions joue semaine fps performances', icon: 'gamepad', route: 'gaming', anchors: ['sessions'] },
   { id: 'research', title: 'Demander un tuto pour un jeu', sub: 'Gaming', words: 'aide astuce guide soluce ia intelligence artificielle recherche youtube tutoriel build', icon: 'gamepad', route: 'gaming', anchors: ['research', 'library'] },
-  { id: 'gaming-setup', title: 'Régler Steam et l’IA', sub: 'Gaming', words: 'reglages connecter brancher cle api ollama claude abonnement mistral groq gratuit intelligence artificielle youtube', icon: 'gamepad', route: 'gaming', anchors: ['gaming-setup'] },
+  { id: 'gaming-setup', title: 'Relier Steam', sub: 'Gaming', words: 'reglages connecter brancher cle api compte youtube regler', icon: 'gamepad', route: 'gaming', anchors: ['gaming-setup'] },
   // Editor
   { id: 'edit-vod', title: 'Découper une rediffusion Twitch', sub: 'Editor', words: 'couper montage monter clip telecharger vod live video sous titres musique texte', icon: 'scissors', route: 'editor', anchors: ['editor-vods'] },
   { id: 'clips', title: 'Voir les clips proposés après mon live', sub: 'Editor', words: 'clip clips tiktok short shorts moments forts meilleurs best of highlights chat emballe automatique decouper live', icon: 'scissors', route: 'editor', anchors: ['clips'] },
@@ -133,7 +153,9 @@ const places: Command[] = [
 /** Actions faites sur place ; le titre dit ce qui va se passer, selon l'état actuel. */
 export function actionCommands(s: { dark: boolean; text: Prefs['text']; menu: boolean; motion: boolean; ascii: boolean; hints: boolean }): Command[] {
   return [
+    { id: 'assistant-tour', title: 'Voir tout ce que l’Assistant sait faire', sub: 'Visite en quelques exemples', words: 'visite guidee assistant tuto tutoriel capable exemples demander phrases apprendre decouvrir comment marche', icon: 'lookout', action: 'assistant-tour' },
     { id: 'do-tour', title: 'Refaire la visite guidée de Hune', sub: 'Tout de suite', words: 'tuto tutoriel aide debuter debutant apprendre decouvrir presentation bienvenue comment marche expliquer perdu profil', icon: 'help', action: 'tour' },
+    { id: 'news', title: 'Voir les nouveautés de Hune', sub: 'Tout de suite', words: 'nouveaute nouveau quoi de neuf nouvelle version maj mise a jour changement changements notes numero historique ajoute', icon: 'help', action: 'news' },
     { id: 'do-theme', title: s.dark ? 'Passer en thème clair' : 'Passer en thème sombre', sub: 'Tout de suite', words: 'theme couleur couleurs sombre clair noir blanc nuit jour mode fond', icon: 'theme', action: 'theme' },
     { id: 'do-text', title: s.text === 'large' ? 'Remettre le texte en taille normale' : 'Agrandir le texte', sub: 'Tout de suite', words: 'taille police gros grand lire lisible zoom ecriture agrandir', icon: 'gear', action: 'text' },
     { id: 'do-text-small', title: s.text === 'small' ? 'Remettre le texte en taille normale' : 'Réduire le texte', sub: 'Tout de suite', words: 'taille police petit petite zoom ecriture diminuer', icon: 'gear', action: 'text-small' },
@@ -146,7 +168,7 @@ export function actionCommands(s: { dark: boolean; text: Prefs['text']; menu: bo
 }
 
 /** Absents de la version du Microsoft Store (core/edition.ts) */
-export const notInStore = ['video-link']
+export const notInStore = ['video-link', 'admin']
 /** Seulement dans la version du Microsoft Store */
 const onlyInStore = ['edition']
 export const staticCommands: Command[] = [...pages, ...places].filter((c) => !(isStore ? notInStore : onlyInStore).includes(c.id))

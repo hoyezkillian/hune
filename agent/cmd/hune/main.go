@@ -59,6 +59,7 @@ import (
 	"github.com/hoyezkillian/hune/agent/internal/autostart"
 	"github.com/hoyezkillian/hune/agent/internal/brief"
 	"github.com/hoyezkillian/hune/agent/internal/care"
+	"github.com/hoyezkillian/hune/agent/internal/challenge"
 	"github.com/hoyezkillian/hune/agent/internal/clips"
 	"github.com/hoyezkillian/hune/agent/internal/console"
 	"github.com/hoyezkillian/hune/agent/internal/editor"
@@ -69,10 +70,14 @@ import (
 	"github.com/hoyezkillian/hune/agent/internal/launcher"
 	"github.com/hoyezkillian/hune/agent/internal/live"
 	"github.com/hoyezkillian/hune/agent/internal/modes"
+	"github.com/hoyezkillian/hune/agent/internal/notices"
 	"github.com/hoyezkillian/hune/agent/internal/panel"
+	"github.com/hoyezkillian/hune/agent/internal/reminders"
+	"github.com/hoyezkillian/hune/agent/internal/safefile"
 	"github.com/hoyezkillian/hune/agent/internal/savings"
 	"github.com/hoyezkillian/hune/agent/internal/scam"
 	"github.com/hoyezkillian/hune/agent/internal/security"
+	"github.com/hoyezkillian/hune/agent/internal/server"
 	"github.com/hoyezkillian/hune/agent/internal/shortcuts"
 	"github.com/hoyezkillian/hune/agent/internal/system"
 	"github.com/hoyezkillian/hune/agent/internal/text"
@@ -80,8 +85,10 @@ import (
 	"github.com/hoyezkillian/hune/agent/internal/toolbox"
 	"github.com/hoyezkillian/hune/agent/internal/transfer"
 	"github.com/hoyezkillian/hune/agent/internal/tray"
+	"github.com/hoyezkillian/hune/agent/internal/trial"
 	"github.com/hoyezkillian/hune/agent/internal/twitch"
 	"github.com/hoyezkillian/hune/agent/internal/update"
+	"github.com/hoyezkillian/hune/agent/internal/voice"
 	"github.com/hoyezkillian/hune/agent/internal/webui"
 	"github.com/hoyezkillian/hune/agent/internal/winstore"
 	"golang.org/x/term"
@@ -93,7 +100,13 @@ var version = "dev"
 func main() {
 	// flag lit les options passées au programme (ex. hune.exe -restart).
 	// Les variables d'environnement servent de valeurs par défaut.
-	addrFlag := flag.String("addr", envOr("HUNE_ADDR", "127.0.0.1:8484"), "adresse d'écoute")
+	isTrial := trial.Is(version)
+	defaultAddr := trial.InstalledAddr
+	if isTrial {
+		appdir.UseTrial()
+		defaultAddr = trial.Addr
+	}
+	addrFlag := flag.String("addr", envOr("HUNE_ADDR", defaultAddr), "adresse d'écoute")
 	tokenFlag := flag.String("token-file", envOr("HUNE_TOKEN_FILE", defaultTokenFile()), "fichier du jeton")
 	restart := flag.Bool("restart", false, "relance (en admin) : attendre que le port se libère")
 	background := flag.Bool(strings.TrimPrefix(autostart.Flag, "-"), false, "démarrer sans ouvrir de fenêtre (lancement avec Windows)")
@@ -101,9 +114,13 @@ func main() {
 	do := flag.String("do", "", "interne : faire une action (package actions), puis quitter")
 	target := flag.String("target", "", "interne : cible de -do")
 	panelWindow := flag.Bool("panel", false, "interne : fenêtre du panneau (package panel)")
+	ear := flag.Bool("ear", false, "interne : écrire ce qui est dit au micro (package voice)")
 	flag.Parse()
 	if winstore.StartedByWindows() {
 		*background = true // version du Store : Windows ne peut pas passer l'option lui-même
+	}
+	if *ear {
+		os.Exit(voice.RunEar())
 	}
 	if *panelWindow {
 		os.Exit(panel.RunWindow())
@@ -170,6 +187,11 @@ func main() {
 		fail("impossible d'écouter sur %s : %v", addr, err)
 	}
 
+	// Version d'essai : fermer le Hune installé, puis repartir d'une copie de ses réglages.
+	if isTrial && !*restart && !trial.Start(appdir.Installed(), dataDir, version) {
+		return
+	}
+
 	// Réglages retrouvés depuis un fichier : à poser avant que les modules ne lisent les leurs.
 	appdir.Import() // version du Store : ceux du Hune téléchargé sur le site, une seule fois
 	restored := transfer.Apply(dataDir)
@@ -187,6 +209,10 @@ func main() {
 	sec := security.NewCollector(5*time.Second, 30*time.Second)
 	go sec.Run(ctx)
 
+	// Petites notifications dans la page de Hune, et notifications Windows (notices.go).
+	noticesMod := notices.New(filepath.Join(dataDir, "notices.json"))
+	noticesMod.Toast = tray.Notify
+
 	// Historique (SQLite) et alertes Discord, rangés à côté du jeton.
 	notifier, err := alerts.New(filepath.Join(dataDir, "config.json"), sec.Report().MachineID)
 	if err != nil {
@@ -203,6 +229,7 @@ func main() {
 		go func() {
 			time.Sleep(3 * time.Second) // laisser le collecteur faire son premier relevé
 			history.Record(ctx, store, sec, 30*time.Second, func(added []security.Event) {
+				noticeAlerts(noticesMod, added)
 				notifier.Notify(ctx, added)
 			})
 		}()
@@ -221,6 +248,7 @@ func main() {
 			return
 		}
 		if len(added) > 0 {
+			noticeAlerts(noticesMod, added)
 			notifier.Notify(ctx, added)
 		}
 	}
@@ -260,6 +288,13 @@ func main() {
 	homeMod.OnBackup = func() { savingsMod.Done("backup") }
 	go homeMod.Run(ctx)
 
+	// Ton serveur, à côté de ce PC : rien ne se lance tant qu'aucun n'est relié (Réglages, Comptes et services).
+	serverMod, err := server.New(filepath.Join(dataDir, "server.json"))
+	if err != nil {
+		log.Printf("serveur : %v", err)
+	}
+	serverMod.Run(ctx)
+
 	// HUNE Studio : chaîne Twitch, historique des lives, planning et idées.
 	twitchMod, err := twitch.New(filepath.Join(dataDir, "twitch.json"), filepath.Join(dataDir, "twitch.db"))
 	if err != nil {
@@ -282,6 +317,16 @@ func main() {
 		return mt.CPUPercent, ram
 	})
 
+	// Rappels : prévenus à l'heure, même en jeu et même si la page est fermée.
+	remindersMod := reminders.New(filepath.Join(dataDir, "reminders.json"))
+	noticesMod.Pinned = pinnedReminders(remindersMod)
+	noticesMod.Playing = func(ctx context.Context) bool { return len(gamingMod.CurrentExes(ctx)) > 0 }
+	remindersMod.OnRing = ringReminder(ctx, noticesMod, func() { savingsMod.Done("reminder") })
+	remindersMod.Try = func(game bool) {
+		noticesMod.Try(i18n.T("Rappel"), i18n.T("C’est un essai : tes rappels arriveront comme ça."), game)
+	}
+	go remindersMod.Run(ctx)
+
 	// Brief du matin : le point sur tous les modules, chaque jour à l'heure choisie.
 	briefMod := brief.New(filepath.Join(dataDir, "brief.json"),
 		briefSources{collector: collector, sec: sec, store: store, home: homeMod, twitch: twitchMod, gaming: gamingMod}.gather,
@@ -289,10 +334,19 @@ func main() {
 	go briefMod.Run(ctx)
 
 	// Mode Live : préparation, OBS, annonce Discord, suivi et rapport après chaque live.
-	liveMod := live.New(filepath.Join(dataDir, "live.json"), liveDeps(collector, sec, homeMod, twitchMod, gamingMod))
+	challengeMod := challenge.New(filepath.Join(dataDir, "challenge.json"), twitchMod.ChatKey(), func() string { // le défi montré aux viewers
+		if s := gamingMod.CurrentSession(); s != nil {
+			return s.Name
+		}
+		return ""
+	})
+	liveMod := live.New(filepath.Join(dataDir, "live.json"), liveDeps(collector, sec, homeMod, twitchMod, gamingMod, challengeMod))
+	liveMod.ServeChallenge(localURL(addr) + "/challenge-obs?k=" + twitchMod.ChatKey())
+	liveMod.ServeChat(localURL(addr) + "/chat-obs?k=" + twitchMod.ChatKey())
 
 	// Modes en un clic : Jeu, Travail, Soirée (ouvrir et fermer des applis).
 	modesMod := modes.New(filepath.Join(dataDir, "modes.json"), launcher.OpenBrowser)
+	go modesMod.Warm(ctx) // la liste des applis est prête avant qu'on ouvre la page
 
 	// Panneau par-dessus tout, même en jeu : son par appli, chat, scènes, performances.
 	panelMod := panel.New(filepath.Join(dataDir, "panel.json"), localURL(addr)+"/#/panel", filepath.Join(dataDir, "panel"),
@@ -320,11 +374,16 @@ func main() {
 	// Outils : compresser, convertir, PDF, vidéo par son lien, capture d'écran, rangement.
 	// ffmpeg et yt-dlp sont ceux de HUNE Editor.
 	toolboxMod := toolbox.New(dataDir, toolbox.Deps{Tool: editorMod.Tool, Local: !passwordMode})
-	toolboxMod.OnDone = countToolbox(savingsMod)
+	toolDone := noticeTask(noticesMod)
+	countTool := countToolbox(savingsMod)
+	toolboxMod.OnDone = func(kind string) { countTool(kind); toolDone(kind) }
+
+	// Parler à l'Assistant : un petit programme à part (hune -ear) écrit la phrase sur ce PC.
+	voiceMod := voice.New(filepath.Join(dataDir, "voice.json"), voiceDeps(!passwordMode, filepath.Join(dataDir, "tools", "voice"), panelMod, liveMod, modesMod, noticesMod))
 
 	// Raccourcis clavier et Stream Deck : les actions viennent du Mode Live, des modes et des outils.
 	shortcutsMod := shortcuts.New(filepath.Join(dataDir, "shortcuts.json"), filepath.Join(dataDir, "deck.json"), localURL(addr),
-		panelShortcuts{panelMod}, liveShortcuts{liveMod}, modeShortcuts{modesMod}, toolShortcuts{toolboxMod})
+		voiceShortcuts{voiceMod}, panelShortcuts{panelMod}, liveShortcuts{liveMod}, challengeShortcuts{challengeMod}, modeShortcuts{modesMod}, toolShortcuts{toolboxMod})
 	liveMod.OnSceneRenamed = func(from, to string) { shortcutsMod.Rename("scene:"+from, "scene:"+to) }
 	modesMod.OnDone = countModes(savingsMod)
 	shortcutsMod.OnDone = countShortcuts(savingsMod)
@@ -345,9 +404,11 @@ func main() {
 	uploadToPhone := phoneUpload(ctx, notifier)
 	editorMod.OnUpload = func(r editor.UploadResult) {
 		uploadToPhone(r)
+		noticeUpload(noticesMod, r)
 		countUpload(savingsMod, r)
 	}
-	editorMod.OnDone = countEditor(savingsMod)
+	countEdit := countEditor(savingsMod)
+	editorMod.OnDone = func(kind string) { countEdit(kind); toolDone(kind) }
 	go liveMod.Run(ctx) // après OnStart
 	toPhone := phoneChat(ctx, notifier)
 	twitchMod.OnMessage = func(c twitch.ChatMessage) {
@@ -406,23 +467,35 @@ func main() {
 		openURL = launcher.OpenBrowser
 	}
 
+	// La version d'essai ne touche pas au lancement avec Windows, qui est celui du vrai Hune.
+	startupVersion := version
+	if isTrial {
+		startupVersion = "dev"
+	}
+
 	srv := &http.Server{
 		Handler: api.NewHandler(collector, api.Config{
 			Token:          token,
 			AllowedOrigins: origins,
 			AllowedHosts:   allowedHosts(addr),
-			UI:             webui.Handler(uiToken),
+			UI:             webui.Handler(uiToken, isTrial),
 			Launcher:       launcherUI,
 			Auth:           authStore,
 			Security:       sec,
 			History:        hist,
 			Alerts:         notifier,
-			Modules:        []api.Module{i18n.Module{Dir: dataDir}, homeMod, actionsMod, twitchMod, gamingMod, briefMod, liveMod, modesMod, panelMod, tidyMod, shortcutsMod, editorMod, clipsMod, careMod, toolboxMod, savingsMod, updateMod, transferMod, autostart.New(version), scam.New(localAI(gamingMod)), ask.New(askAI(gamingMod))},
+			Server:         serverMod,
+			Modules:        []api.Module{i18n.Module{Dir: dataDir}, noticesMod, remindersMod, homeMod, serverMod, actionsMod, twitchMod, gamingMod, briefMod, liveMod, challengeMod, modesMod, panelMod, voiceMod, tidyMod, shortcutsMod, editorMod, clipsMod, careMod, toolboxMod, savingsMod, updateMod, transferMod, autostart.New(startupVersion), scam.New(localAI(gamingMod)), ask.New(askAI(gamingMod))},
 			Watch:          savingsMod.Watch(savingsRules(func() bool { return twitchMod.LiveNow() != nil })),
 			Launch: func(mode string) error {
+				if mode == "show" {
+					return launcher.Show("http://" + addr)
+				}
 				return launcher.Open(launcher.Mode(mode), "http://"+addr)
 			},
-			OpenURL: openURL,
+			OpenURL:      openURL,
+			OpenIn:       launcher.OpenIn,
+			KnownBrowser: launcher.KnownBrowser,
 			Elevate: func() error {
 				// Avec HUNE_TOKEN, la copie admin (lancée par Windows, sans nos variables
 				// d'environnement) n'aurait pas le même jeton : on ne propose pas la relance.
@@ -444,6 +517,7 @@ func main() {
 	}
 	go func() {
 		<-ctx.Done()
+		challengeMod.Close()
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		_ = srv.Shutdown(shutdownCtx)
@@ -458,6 +532,9 @@ func main() {
 
 	// Icône près de l'horloge Windows : clic = rouvrir le dashboard, clic droit = Quitter.
 	notice := "Hune tourne en arrière-plan. Retrouve-le ici, près de l'horloge : clic pour l'ouvrir, clic droit pour le quitter."
+	if isTrial {
+		notice = "Version d'essai ouverte. Tes réglages sont une copie : ton Hune habituel ne change pas. Pour finir, clic droit ici, puis Quitter."
+	}
 	if *restart || *background {
 		notice = "" // relance (admin, mise à jour) ou démarrage avec Windows : l'utilisateur sait déjà où il est
 	}
@@ -470,7 +547,7 @@ func main() {
 			OnOpen: func() {
 				if passwordMode {
 					_ = launcher.OpenBrowser(url)
-				} else {
+				} else if !launcher.ShowOpen() { // déjà ouvert : le remettre devant
 					startUI(url)
 				}
 			},
@@ -529,7 +606,7 @@ func loadOrCreateToken(path string) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(path, []byte(token+"\n"), 0o600); err != nil {
+	if err := safefile.Write(path, []byte(token+"\n"), 0o600); err != nil {
 		return "", err
 	}
 	return token, nil

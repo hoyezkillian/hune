@@ -41,17 +41,46 @@ jobs:
         with:
           go-version-file: agent/go.mod
           cache-dependency-path: agent/go.sum
-      - run: go test -v ./internal/modes
+      - run: go test -v ./internal/panel ./internal/mixer
+      # « Ouvrir Hune » remet devant la fenêtre déjà ouverte.
+      - run: go test -v ./internal/launcher
+        env:
+          HUNE_SYSTEM_TESTS: '1'
+      - run: go test -v ./internal/modes ./internal/system
       - run: go test -v ./internal/tidy
         env:
           HUNE_TEST_BROWSER: 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
       - run: go test -v ./internal/actions
         env:
           HUNE_SYSTEM_TESTS: '1'
-      - run: go test ./internal/live ./internal/savings ./internal/transfer ./cmd/hune
+      - run: go test ./internal/live ./internal/savings ./internal/transfer ./internal/safefile ./internal/home ./internal/server ./internal/update ./internal/gaming
+      # Chaque page d'un vrai Hune doit répondre en moins d'une seconde.
+      - run: go test -v ./cmd/hune
+        env:
+          HUNE_SYSTEM_TESTS: '1'
+      - run: go test -v ./internal/security
+        env:
+          HUNE_SYSTEM_TESTS: '1'
       - run: go test -v ./internal/shortcuts
-      - run: go test -v ./internal/panel ./internal/mixer
+      # Parler à l'Assistant : micro (la CI n'en a pas), puis le vrai moteur (690 Mo) téléchargé et essayé.
+      - run: go test -v ./internal/voice
+        env:
+          HUNE_TEST_TOOLS: ${{ runner.temp }}\voice
+      # Rappels : la vraie carte affichée par-dessus un jeu, et son image à regarder.
+      - run: go test -v ./internal/notices ./internal/reminders ./internal/tray
+        env:
+          HUNE_CARD_SHOTS: ${{ runner.temp }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: carte-de-rappel
+          path: ${{ runner.temp }}/carte-*.png
+          if-no-files-found: ignore
       - run: go test -v ./internal/autostart ./internal/winstore
+      # Version d'essai : un vrai Hune ouvert, l'essai qui demande à le fermer, puis ses réglages copiés.
+      - run: go test -v ./internal/trial
+        env:
+          HUNE_SYSTEM_TESTS: '1'
       - run: go vet ./internal/care
       - run: go test -v ./internal/care
         env:

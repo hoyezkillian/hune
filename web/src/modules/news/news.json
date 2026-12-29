@@ -1,0 +1,98 @@
+[
+  {
+    "version": "v1.0.1",
+    "date": "2026-12-27",
+    "fr": [
+      "L’Assistant fait presque tout dans Hune, prépare ton live en une phrase, trouve un tuto et écrit le planning de ta soirée. Une visite te montre tout ce qu’il sait faire.",
+      "Parle-lui au micro, même en plein jeu avec un raccourci. Tes mots s’écrivent pendant que tu parles, et ta voix reste sur ton PC. À activer et à tester dans les Réglages.",
+      "Rappels : « rappelle-moi de lancer le live à 20 h ». Hune te prévient à l’heure sous Windows, même en jeu. Tu peux aussi activer de petites notifications dans Hune, coupées au départ.",
+      "Réglages réunis sur une page, IA en ligne gratuite avec OpenRouter, et ton serveur Linux à côté de ton PC dans Network. La température du processeur s’affiche aussi, quand Windows la donne.",
+      "Vignette par-dessus le jeu à ton goût : fond, opacité, taille, ta caméra et le chat où tu veux.",
+      "Scènes OBS à ranger en les glissant et à décorer : ton chat Twitch en bulles, contour ou forme ronde, bords en fondu. Tu peux aussi mettre une photo derrière toi, avec un fond vert ou un ajout gratuit d’OBS.",
+      "Compose ton panneau de défi pour tes viewers : morts, victoires, défaites, chrono, tes propres compteurs, ou ton image à toi.",
+      "Corrections : sauvegardes, fausses alertes de sécurité, annonce de live en double, exports d’Editor, panneau par-dessus le jeu qui disparaissait, Gaming lent à s’ouvrir."
+    ],
+    "en": [
+      "The Assistant does almost everything in Hune, gets your stream ready from one sentence, finds a tutorial and plans your evening. A tour shows you everything it can do.",
+      "Talk to it with your mic, even in the middle of a game with a shortcut. Your words show up as you speak, and your voice stays on your PC. Turn it on and test it in Settings.",
+      "Reminders: “remind me to start the stream at 8pm”. Hune tells you on time in Windows, even in a game. You can also turn on small notifications in Hune, off by default.",
+      "Settings gathered on one page, free online AI with OpenRouter, and your Linux server next to your PC in Network. Processor temperature shows too, when Windows gives it.",
+      "Make the in-game overlay yours: background, opacity, size, your camera and the chat wherever you want.",
+      "Drag your OBS scenes into order and decorate them: Twitch chat in bubbles, an outline or round shape, faded edges. You can also put a photo behind you, with a green screen or a free OBS add-on.",
+      "Build your own challenge panel for your viewers: deaths, wins, losses, a timer, your own counters, or your own picture.",
+      "Fixes: backups, false security alerts, double stream announcement, Editor exports, in-game panel that disappeared, Gaming slow to open."
+    ]
+  },
+  {
+    "version": "v1.0.0",
+    "date": "2026-12-25",
+    "fr": [
+      "Première grande version de Hune.",
+      "Assistant : demande-lui une action ou pose-lui une question sur ton PC. Il demande ton accord avant de fermer ou d’éteindre quoi que ce soit.",
+      "Nouvelle barre du haut, et vue d’ensemble où chaque bloc se règle : taille, couleur et contenu.",
+      "Ctrl+K comprend aussi les mises à jour, l’arrêt du PC, les imprimantes et la température.",
+      "Chaque page revue une par une, avec de nombreuses corrections."
+    ],
+    "en": [
+      "The first major version of Hune.",
+      "Assistant: ask it to do something, or ask a question about your PC. It checks with you before closing or shutting down anything.",
+      "New top bar, and an overview where you can set the size, color and content of every block.",
+      "Ctrl+K also understands updates, shutting down the PC, printers and temperature.",
+      "Every page reviewed one by one, with many fixes."
+    ]
+  },
+  {
+    "version": "v0.9.40",
+    "date": "2026-12-25",
+    "fr": [
+      "Visite guidée redessinée, avec des petites scènes animées.",
+      "Correction des cadres blancs vides pendant la visite."
+    ],
+    "en": [
+      "Guided tour redrawn, with small animated scenes.",
+      "Fixed the empty white frames during the tour."
+    ]
+  },
+  {
+    "version": "v0.9.38",
+    "date": "2026-12-25",
+    "fr": [
+      "Hune en français et en anglais.",
+      "Thèmes de couleur et menu à personnaliser.",
+      "Visite guidée au premier lancement, et réglages à emporter sur un autre PC."
+    ],
+    "en": [
+      "Hune in French and in English.",
+      "Color themes and a menu you can customize.",
+      "Guided tour on first launch, and settings you can take to another PC."
+    ]
+  },
+  {
+    "version": "v0.9.37",
+    "date": "2026-12-25",
+    "fr": [
+      "Tout ranger : applis et onglets mis de côté, puis rouverts.",
+      "Ctrl+K comprend des demandes comme « prépare mon live ».",
+      "Panneau par-dessus le jeu, page Outils et compteur « Tu as économisé »."
+    ],
+    "en": [
+      "Tidy up: apps and tabs set aside, then reopened.",
+      "Ctrl+K understands requests like “prepare my stream”.",
+      "Panel over your game, Tools page and “You saved” counter."
+    ]
+  },
+  {
+    "version": "v0.9.35",
+    "date": "2026-12-24",
+    "fr": [
+      "Aperçu OBS fluide et retour du live en petit sur toutes les pages.",
+      "Chat Twitch, et clips proposés après un live.",
+      "Démarrage avec Windows et alertes sur le téléphone, au choix."
+    ],
+    "en": [
+      "Smooth OBS preview, and your stream in a small window on every page.",
+      "Twitch chat, and clips suggested after a stream.",
+      "Start with Windows and phone alerts, both optional."
+    ]
+  }
+]

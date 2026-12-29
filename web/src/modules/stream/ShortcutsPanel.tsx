@@ -13,6 +13,7 @@ const groups: { id: ShortcutGroup; title: string }[] = [
   { id: 'scene', title: 'Montrer une scène' },
   { id: 'sound', title: 'Couper ou remettre un son' },
   { id: 'live', title: 'Live et enregistrement' },
+  { id: 'challenge', title: 'Ton défi' },
   { id: 'mode', title: 'Modes' },
   { id: 'tool', title: 'Capture d’écran' },
   { id: 'panel', title: 'Par-dessus le jeu' },
@@ -20,8 +21,11 @@ const groups: { id: ShortcutGroup; title: string }[] = [
 
 const hints: Record<string, string> = {
   'panel:toggle': 'L’ouvre, ou te ramène au jeu.',
+  'voice:toggle': 'Allume le micro de l’Assistant, puis le coupe.',
   'live:stream': 'Le lance ou l’arrête. Appuie deux fois, pour éviter les accidents.',
   'live:record': 'Le lance ou l’arrête.',
+  'challenge:boss': 'Ajoute un boss battu au jeu en cours.',
+  'challenge:clock': 'Lance le chrono, ou le met en pause.',
   'tool:capture': 'Photographie l’écran où se trouve ta souris. Colle ensuite avec Ctrl+V.',
   'tool:snip': 'Tu dessines la zone à garder.',
   'live:replay': 'Enregistre les dernières secondes dans une vidéo.',
@@ -48,7 +52,7 @@ function Keyboard({ data, reload }: { data: ShortcutsOverview; reload: () => voi
     <Card anchor="shortcuts" title="Raccourcis clavier" className="shortcuts">
       <p>Garde les mains sur ton jeu : une touche change de scène ou coupe ton micro. Clique sur « Choisir », puis appuie sur les touches que tu veux.</p>
       {!data.keyboard && <p className="notice small">Les raccourcis clavier marchent quand Hune est ouvert sur un PC Windows.</p>}
-      {noScene && <p className="notice small">Ouvre OBS et branche-le dans l’onglet « Scènes OBS » : tes scènes et ton micro apparaîtront ici.</p>}
+      {noScene && <p className="notice small">Ouvre OBS et branche-le dans Studio, onglet « Scènes OBS » : tes scènes et ton micro apparaîtront ici.</p>}
       {data.keyboard && Object.keys(ideas).length > 0 && (
         <button type="button" className="button button-sm" disabled={save.busy} onClick={() => save.run(() => saveShortcuts(ideas))}>Choisir des touches pour moi</button>
       )}

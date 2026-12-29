@@ -7,14 +7,16 @@ import { Boxes, Card, PageHero, Stat } from '../../components/ui'
 import { useAction } from '../../components/useAction'
 import { deleteGamingItem, isLive, useGaming } from '../../core/api'
 import { goTo, selectGame, useSelectedGame } from '../../core/goto'
-import { timeAgo } from '../../core/format'
+import { mark, timeAgo } from '../../core/format'
 import type { Game, Tutorial } from '../../core/types'
 import { gamingArt } from './art'
 import { hoursOf } from './format'
 import { PanelCard } from '../panel/PanelCard'
 import { DealsCard } from './DealsCard'
 import { GamePanel } from './GamePanel'
+import { AISettingsCard } from './AISettingsCard'
 import { GamingSettingsCard } from './GamingSettingsCard'
+import { useResearchCount } from './research'
 import { ResearchPanel } from './ResearchPanel'
 import { SessionsCard } from './SessionsCard'
 import { TonightCard } from './TonightCard'
@@ -22,6 +24,7 @@ import { TonightCard } from './TonightCard'
 export function GamingPage() {
   const { data: gm, error, reload } = useGaming()
   const selectedId = useSelectedGame() // partagé avec la recherche (Ctrl+K)
+  const asked = useResearchCount()
   const [filter, setFilter] = useState('')
   const [showAll, setShowAll] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
@@ -75,10 +78,10 @@ export function GamingPage() {
       />
       <AgentError error={error} />
       {gm.error && <p className="notice accent-text-warn small">{gm.error}</p>}
-      {isLive && !gm.steam.found && gm.steam.source === 'local' && !gm.settings.steamKey && (
+      {isLive && gm.updatedAt && !gm.steam.found && gm.steam.source === 'local' && !gm.settings.steamKey && (
         <p className="notice small">Steam est introuvable sur ce PC. Ouvre « Réglages » pour relier ton compte.</p>
       )}
-      {showSettings && <div className="mb"><GamingSettingsCard s={gm.settings} onSaved={() => { setShowSettings(false); setTimeout(reload, 2000) }} /></div>}
+      {showSettings && <div className="stack mb"><GamingSettingsCard s={gm.settings} onSaved={() => { reload(); setTimeout(reload, 2000) }} /><AISettingsCard s={gm.settings} onSaved={reload} /></div>}
 
       <Tabs
         label="Parties de HUNE Gaming"
@@ -109,7 +112,7 @@ export function GamingPage() {
 
               <div className="grid-gaming mt">
                 <Card anchor="library" title="Bibliothèque" flush action={<input className="input input-sm" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filtrer…" aria-label="Filtrer les jeux" />}>
-                  {library.length === 0 ? <p className="empty muted">Aucun jeu trouvé.</p> : (
+                  {library.length === 0 ? <p className="empty muted">{gm.updatedAt ? 'Aucun jeu trouvé.' : 'Hune cherche tes jeux…'}</p> : (
                     <>
                       <ul className="items game-list">
                         {shown.map((g) => (
@@ -137,9 +140,9 @@ export function GamingPage() {
                 )}
               </div>
 
-              {game && <div className="mt"><ResearchPanel key={game.appId} game={game} goals={gm.goals.filter((g) => g.appId === game.appId)} notes={gm.notes.filter((n) => n.appId === game.appId).length} aiReady={gm.settings.aiReady} onTutorial={onTutorial} /></div>}
+              {game && <div className="mt"><ResearchPanel key={`${game.appId}-${asked}`} game={game} goals={gm.goals.filter((g) => g.appId === game.appId)} notes={gm.notes.filter((n) => n.appId === game.appId).length} aiReady={gm.settings.aiReady} onTutorial={onTutorial} /></div>}
 
-              <Card title="Tes tutos" className="mt" flush action={<span className="muted small">{gm.settings.aiReady ? 'IA prête' : 'aucune IA branchée'}</span>}>
+              <Card anchor="tutorials" title="Tes tutos" className="mt" flush action={<span className="muted small">{gm.settings.aiReady ? 'IA prête' : 'aucune IA branchée'}</span>}>
                 {tutorials.length === 0 ? <p className="empty muted">Bloqué dans un jeu ? Demande un tuto, il sera gardé ici.</p> : (
                   <ul className="items">
                     {tutorials.map((t) => {
@@ -148,7 +151,7 @@ export function GamingPage() {
                         <li key={t.id}>
                           <button type="button" className="item-top rowbtn" onClick={() => setOpenTuto(openTuto === t.id ? null : t.id)} aria-expanded={openTuto === t.id}>
                             <span><b>{t.question}</b>{name && <span className="muted small"> · {name}</span>}</span>
-                            <span className="muted small">{timeAgo(t.createdAt)} · {t.sources.length} sources</span>
+                            <span className="muted small">{timeAgo(t.createdAt)} · {t.sources.length} source{mark(t.sources.length)}</span>
                           </button>
                           {openTuto === t.id && (
                             <div className="tuto">

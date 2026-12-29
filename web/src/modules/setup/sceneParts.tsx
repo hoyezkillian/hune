@@ -39,3 +39,26 @@ export const Button = ({ x, y, w, children, pressed }: { x: number; y: number; w
     <g style={seen(!pressed, .7)}><text className="s-mid s-on-text" x={w / 2} y={16}>{children}</text></g>
   </g>
 )
+export const Bell = () => <path className="s-line" style={{ stroke: 'var(--panel-2)' }} d="M1 12H14C12 10 12 8 12 6C12 -1 3 -1 3 6C3 8 3 10 1 12ZM6 15H9" />
+export const Mic = ({ off }: { off?: boolean }) => <path className="s-line" style={off ? { stroke: 'var(--panel-2)' } : undefined} d="M4 3A3 3 0 0 1 10 3V7A3 3 0 0 1 4 7ZM1 7A6 6 0 0 0 13 7M7 13V16" />
+/** La hune de l'Assistant, avec ses yeux ; elle sourit une fois la demande faite */
+export const Hune = ({ happy }: { happy: boolean }) => (
+  <>
+    <Box x={26} y={0} w={8} h={12} r={3} c="s-on" />
+    <path className="s-on" d="M2 16H58L47.3 35.3H12.7Z" />
+    <Box x={26} y={39} w={8} h={32} r={3} c="s-on" />
+    <g style={seen(!happy)}><Box x={19.5} y={20.5} w={4.5} h={9} r={2.2} c="s-off" /><Box x={36} y={20.5} w={4.5} h={9} r={2.2} c="s-off" /></g>
+    <g style={seen(happy)}><path className="s-line" style={{ stroke: 'var(--panel-2)' }} d="M18.5 28Q22 22.5 25.5 28M34.5 28Q38 22.5 41.5 28" /></g>
+  </>
+)
+/** La demande s'écrit (instant 0), part (1), puis la hune sourit au dernier instant. */
+export const Asked = ({ s, happy, w, children }: { s: number; happy: boolean; w: number; children: ReactNode }) => (
+  <>
+    <g style={at(14, 26, .95)}><Hune happy={happy} /></g>
+    <path className="s-dash" d="M8 95H80" />
+    <g style={at(92, s >= 1 ? 9 : 44)}>
+      <Box x={0} y={0} w={w} h={24} r={9} c={s >= 1 ? 's-soft' : 's-box'} />
+      <text x={11} y={16}>{children}</text>
+    </g>
+  </>
+)

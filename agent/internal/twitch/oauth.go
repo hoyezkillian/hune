@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/hoyezkillian/hune/agent/internal/httpx"
+	"github.com/hoyezkillian/hune/agent/internal/safefile"
 )
 
 // Droits demandés : modifier le titre et la catégorie de la chaîne.
@@ -147,7 +148,7 @@ func (m *Module) userToken(ctx context.Context) (string, *Client, string, error)
 func (m *Module) saveLocked() error {
 	b, _ := json.MarshalIndent(m.s, "", "  ")
 	_ = os.MkdirAll(filepath.Dir(m.path), 0o700)
-	return os.WriteFile(m.path, b, 0o600)
+	return safefile.Write(m.path, b, 0o600)
 }
 
 // Category : une catégorie (jeu) Twitch, pour choisir celle du live.
@@ -251,20 +252,20 @@ func (m *Module) authRoutes(add func(string, http.HandlerFunc)) {
 			httpx.JSON(w, []Category{})
 			return
 		}
-		var raw []struct {
-			ID     string `json:"id"`
-			Name   string `json:"name"`
-			BoxArt string `json:"box_art_url"`
-		}
+		var raw []helixGame
 		if _, err := c.get(r.Context(), "/search/categories", url.Values{"query": {q}, "first": {"8"}}, &raw); err != nil {
 			httpx.Error(w, http.StatusBadGateway, err.Error())
 			return
 		}
-		out := make([]Category, 0, len(raw))
-		for _, x := range raw {
-			out = append(out, Category{ID: x.ID, Name: x.Name, BoxArt: strings.NewReplacer("52x72", "104x144").Replace(x.BoxArt)})
+		httpx.JSON(w, categories(raw))
+	})
+	add("GET /api/twitch/categories/top", func(w http.ResponseWriter, r *http.Request) {
+		list, err := m.topCategories(r.Context())
+		if err != nil {
+			httpx.Error(w, http.StatusBadGateway, err.Error())
+			return
 		}
-		httpx.JSON(w, out)
+		httpx.JSON(w, list)
 	})
 	add("PUT /api/twitch/channel", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
@@ -285,6 +286,7 @@ func (m *Module) authRoutes(add func(string, http.HandlerFunc)) {
 // PublicRoutes : le retour de Twitch arrive sans le jeton de l'agent (c'est une
 // simple navigation). Il est protégé par le « state » à usage unique.
 func (m *Module) PublicRoutes(add func(string, http.HandlerFunc)) {
+	m.overlayRoutes(add)
 	add("GET /api/twitch/auth/callback", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		state := q.Get("state")

@@ -3,6 +3,7 @@
 // (« Lancer le live »…), le clavier reste dans la bulle, Échap quitte la visite.
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { closeMenuEditing } from '../../components/menuEditing'
+import { assistantItem } from '../../core/modules'
 import { showGuide } from './guide'
 import { placeBubble, visible, type Rect } from './place'
 import { SceneView } from './SceneView'
@@ -72,8 +73,8 @@ function useTarget(step: TourStep): Target | null {
       if (area && main && (settled < 5 || !inView(rectOf(main)))) {
         settled++
         const fits = area.offsetHeight < window.innerHeight * 0.6
-        // Le menu reste en place : inutile de faire bouger la page derrière lui.
-        const block = area.closest('.sidebar') ? 'nearest' : 'center'
+        // Le menu et la barre du haut restent en place : inutile de faire bouger la page derrière lui.
+        const block = area.closest('.sidebar, .topbar') ? 'nearest' : 'center'
         ;(fits ? area : main).scrollIntoView({ block, inline: 'nearest', behavior: 'instant' })
         // Sur un téléphone, la bulle prend tout le haut : le bouton descend un peu pour rester visible.
         if (block === 'center' && window.innerWidth < 700) window.scrollBy({ top: -window.innerHeight * 0.15, behavior: 'instant' })
@@ -99,7 +100,7 @@ function useTarget(step: TourStep): Target | null {
 
 const box = (r: Rect): CSSProperties => ({ left: r.x, top: r.y, width: r.w, height: r.h })
 
-export function Tour({ steps }: { steps: TourStep[] }) {
+export function Tour({ steps, onTry }: { steps: readonly TourStep[]; /** Visite de l'Assistant : écrit la phrase dans son champ, sans l'envoyer */ onTry?: (phrase: string) => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const bubble = useRef<HTMLDivElement>(null)
   const next = useRef<HTMLButtonElement>(null)
@@ -144,6 +145,7 @@ export function Tour({ steps }: { steps: TourStep[] }) {
   }, [])
 
   const quit = () => showGuide(null)
+  const attempt = (phrase: string) => { quit(); onTry?.(phrase) }
   const go = (d: 1 | -1) => (d === 1 && last ? quit() : setI(Math.max(0, i + d)))
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -173,6 +175,14 @@ export function Tour({ steps }: { steps: TourStep[] }) {
         <div aria-live="polite">
           <h2 id="tour-title">{step.title}</h2>
           <p>{found && target.setup && step.setup ? step.setup.text : step.text}</p>
+          {step.say && !(found && target.setup) && (
+            <p className="tour-say">{assistantItem.icon}<span>{onTry ? 'Dis-lui :' : step.id === 'assistant' ? 'Essaie par exemple :' : 'Ou dis à l’Assistant :'} <b>{step.say}</b></span>
+              {onTry && <button type="button" className="button button-sm" onClick={() => attempt(step.say!)}>L’essayer</button>}
+            </p>
+          )}
+          {step.says && onTry && (
+            <div className="tour-says">{step.says.map((say) => <button key={say} type="button" className="button button-sm" onClick={() => attempt(say)}>{say}</button>)}</div>
+          )}
         </div>
         <div className="tour-foot">
           <span className="tour-dots" role="img" aria-label={`Étape ${i + 1} sur ${steps.length}`}>

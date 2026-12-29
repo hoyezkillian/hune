@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -75,6 +76,19 @@ func TestReportFindsNetworkDropsWithViewers(t *testing.T) {
 	}
 }
 
+// Une minute difficile sur un long live : le bilan ne doit pas crier au loup avec « 0,1 % ».
+func TestReportStaysCalmAfterAShortDrop(t *testing.T) {
+	s := samples(t0, 1441, func(i int, s *Sample) {
+		if i > 360 {
+			s.Dropped = min(i-360, 12) * 30
+		}
+	})
+	r := BuildReport("d", "", "", s, true)
+	if r.DroppedPct >= 1 || r.Level != "warning" || !strings.HasPrefix(r.Verdict, "Courte coupure") || strings.Contains(r.Verdict, "0.") {
+		t.Fatalf("%v %s (%s)", r.DroppedPct, r.Verdict, r.Level)
+	}
+}
+
 func TestReportSurvivesOBSRestart(t *testing.T) {
 	s := samples(t0, 240, func(i int, s *Sample) {
 		if i >= 120 { // OBS relancé : compteurs à zéro
@@ -112,6 +126,12 @@ func TestAnnounceMessage(t *testing.T) {
 }
 
 // Faux OBS : vérifie le mot de passe et répond aux requêtes.
+// camBroken : l'OBS d'essai accepte d'allumer sa caméra virtuelle, puis échoue, comme le vrai.
+var (
+	camBroken atomic.Bool
+	camStarts atomic.Int32
+)
+
 func fakeOBS(t *testing.T, password string, streaming *bool) *httptest.Server {
 	cam := false // caméra virtuelle
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -157,7 +177,10 @@ func fakeOBS(t *testing.T, password string, streaming *bool) *httptest.Server {
 			case "GetVirtualCamStatus":
 				data = map[string]any{"outputActive": cam}
 			case "StartVirtualCam", "StopVirtualCam":
-				cam = req.Type == "StartVirtualCam"
+				cam = req.Type == "StartVirtualCam" && !camBroken.Load()
+				if req.Type == "StartVirtualCam" {
+					camStarts.Add(1)
+				}
 			}
 			send(7, map[string]any{"requestType": req.Type, "requestId": req.ID, "requestStatus": map[string]any{"result": true, "code": 100}, "responseData": data})
 		}
@@ -190,12 +213,14 @@ type fakeTwitch struct {
 	set     string
 }
 
-func (f *fakeTwitch) LiveNow() (bool, string, string, int) { return f.live, "Malenia", "ELDEN RING", f.viewers }
+func (f *fakeTwitch) LiveNow() (bool, string, string, int) {
+	return f.live, "Malenia", "ELDEN RING", f.viewers
+}
 func (f *fakeTwitch) ChannelInfo() (string, string, string, bool) {
 	return "keywoz", "Malenia", "ELDEN RING", true
 }
 func (f *fakeTwitch) SetChannel(_ context.Context, title, _ string) error { f.set = title; return nil }
-func (f *fakeTwitch) Wake()                                              {}
+func (f *fakeTwitch) Wake()                                               {}
 
 func TestLiveIsFollowedFromOBSAndReportedAtTheEnd(t *testing.T) {
 	streaming := false
@@ -270,5 +295,57 @@ func TestSaveChannelWithoutGoingLive(t *testing.T) {
 	}
 	if m.Overview(t.Context()).Active {
 		t.Fatal("le live ne doit pas démarrer")
+	}
+}
+
+// Une gêne qui dure ne donne qu'un moment ; les plus graves et le pic restent toujours.
+func TestReportMomentsStayReadable(t *testing.T) {
+	s := samples(t0, 721, func(i int, s *Sample) {
+		if m := i / 12; m >= 5 && m < 25 { // 20 minutes d'affilée
+			s.CPU = 95
+		}
+		s.Dropped = max(0, i-660) * 100 // à la fin, une vraie coupure
+	})
+	r := BuildReport("e", "", "", s, true)
+	kinds := map[string]int{}
+	for _, m := range r.Moments {
+		kinds[m.Kind]++
+	}
+	if kinds["cpu"] != 1 || kinds["network"] != 1 || kinds["peak"] != 1 {
+		t.Fatalf("%v : %+v", kinds, r.Moments)
+	}
+
+	s = samples(t0, 1441, func(i int, s *Sample) {
+		if (i/12)%5 == 0 { // une minute sur cinq
+			s.CPU = 95
+		}
+		s.Dropped = max(0, i-1400) * 100
+	})
+	r = BuildReport("f", "", "", s, true)
+	critical := 0
+	for _, m := range r.Moments {
+		if m.Level == "critical" {
+			critical++
+		}
+	}
+	if len(r.Moments) != maxMoments || critical == 0 {
+		t.Fatalf("%d moments, %d graves", len(r.Moments), critical)
+	}
+}
+
+// Hune relancé en plein live : le live a déjà été annoncé, il ne l'est pas deux fois.
+func TestLiveSinceSeesTheRealStart(t *testing.T) {
+	m := planModule(filepath.Join(t.TempDir(), "live.json"))
+	now := time.Now().UTC()
+	twitch := now.Add(-time.Hour)
+	m.deps.LiveSince = func() time.Time { return twitch }
+	if got := m.liveSince(now, nil, true, now); !got.Equal(twitch) {
+		t.Fatalf("d'après Twitch : %v", got)
+	}
+	if got := m.liveSince(now, &OBSStats{Streaming: true, DurationMs: 2 * 3600_000}, true, now); !got.Equal(now.Add(-2 * time.Hour)) {
+		t.Fatalf("d'après OBS : %v", got)
+	}
+	if got := m.liveSince(now, nil, false, now); !got.Equal(now) {
+		t.Fatalf("sans rien d'autre : %v", got)
 	}
 }

@@ -5,19 +5,25 @@ import { AsciiHorizon } from './AsciiHorizon'
 
 const RELEASES = 'https://github.com/hoyezkillian/hune/releases/latest'
 const REPO = 'https://github.com/hoyezkillian/hune'
+// Le tuto Windows pas à pas (web/site/tuto), posé à côté de cette page par `npm run build:site`.
+const GUIDE = language === 'en' ? 'install/' : 'installer/'
 
 const features: { title: string; text: string; tags: string[]; soon?: boolean }[] = [
+  { title: 'Assistant', text: 'Écris ce que tu veux, avec tes mots. Hune le fait, ou te répond. Et il demande ton ok avant de fermer ou supprimer.', tags: ['discussion', 'sans ia', 'ia au choix'] },
+  { title: 'Parle à Hune', text: 'Les mains prises ? Dis-le au micro, même en pleine partie. Ta voix est comprise sur ton PC et n’en sort jamais.', tags: ['micro', 'en jeu', 'hors ligne'] },
+  { title: 'Rappels', text: '« Rappelle-moi de lancer le live à 20 h » : Hune te prévient à l’heure, même quand tu joues.', tags: ['windows', 'en jeu'] },
   { title: 'HUNE Security', text: 'Un SMS louche ? Une connexion suspecte ? Hune te le dit clairement, et te montre quoi faire.', tags: ['protection', 'arnaques', 'alertes'] },
-  { title: 'HUNE Network', text: 'Repère ce qui épuise ton PC. Et mets tes dossiers à l’abri, sans y penser.', tags: ['cpu', 'ram', 'sauvegardes', 'alertes'] },
+  { title: 'HUNE Network', text: 'Repère ce qui épuise ton PC, et mets tes dossiers à l’abri, sans y penser. Tu as un serveur Linux ? Vois-le juste à côté.', tags: ['cpu', 'ram', 'sauvegardes', 'serveur'] },
   { title: 'Mon PC', text: 'Ton PC rame ? Découvre pourquoi, avec un bouton pour agir. Et récupère de la place en quelques clics.', tags: ['nettoyage', 'lenteur', 'grand public'] },
   { title: 'Tout ranger', text: 'Quarante onglets, dix applis ouvertes ? Un clic, et ton écran respire. Tout se rouvre quand tu veux.', tags: ['applis', 'onglets', 'windows'] },
   { title: 'Modes', text: 'Jeu, Travail ou Soirée : un clic, et ton PC est prêt. Les bonnes applis s’ouvrent, les autres se ferment.', tags: ['applis', 'un clic', 'windows'] },
   { title: 'Outils', text: 'Vidéo trop lourde pour Discord ? Photo d’iPhone illisible ? PDF à assembler ? Dépose ton fichier, c’est réglé. Sans site plein de pubs.', tags: ['discord', 'conversion', 'pdf'] },
-  { title: 'HUNE Studio', text: 'Tes scènes, ton chat et ta chaîne Twitch sur un seul écran. Fini de jongler entre les fenêtres.', tags: ['twitch', 'obs', 'stream deck'] },
+  { title: 'HUNE Studio', text: 'Tes scènes, ton chat et ta chaîne Twitch sur un seul écran. Place et décore ta caméra et ton chat à la souris, et compose ton panneau de défi : morts, victoires, chrono, tout ce que tu veux compter.', tags: ['twitch', 'obs', 'stream deck'] },
   { title: 'Mode Live', text: 'Lance ton live et préviens ta communauté en un clic. À la fin, un rapport te dit comment ça s’est passé.', tags: ['obs', 'discord', 'rapport'] },
   { title: 'HUNE Gaming', text: 'Trop de jeux, pas d’idée ? Hune choisit avec toi selon ton temps libre, et t’aide quand tu bloques.', tags: ['steam', 'fps', 'ia'] },
+  { title: 'Hune par-dessus ton jeu', text: 'Son, chat, caméra et FPS dans une vignette à ton goût, devant ta partie. Tes spectateurs ne la voient pas.', tags: ['overlay', 'fps', 'chat'] },
   { title: 'HUNE Editor', text: 'Transforme tes lives en vidéos : bons moments, sous-titres automatiques, format vertical, envoi sur YouTube et TikTok.', tags: ['montage', 'sous-titres', 'tiktok'] },
-  { title: 'Vue d’ensemble à ta façon', text: 'Ton écran, tes règles : glisse les blocs où tu veux et garde seulement ce qui te sert.', tags: ['widgets', 'personnalisable', 'grand public'] },
+  { title: 'Vue d’ensemble à ta façon', text: 'Ton écran, tes règles : glisse les blocs, agrandis-les, change leur couleur et garde seulement ce qui te sert.', tags: ['widgets', 'personnalisable', 'grand public'] },
   { title: 'Alertes sur ton téléphone', text: 'Un souci sur ton PC, un live qui démarre : ton téléphone te prévient, même loin de l’écran.', tags: ['iphone', 'android', 'sans compte'] },
   { title: 'Brief du matin', text: 'Ton PC, tes lives et tes jeux résumés en quelques lignes. Tu sais tout avant la fin du café.', tags: ['résumé', 'ia', 'discord'] },
 ]
@@ -53,6 +59,9 @@ const roadmap: { when: string; title: string; text: string; done?: boolean }[] =
   { when: 'v0.9.24', title: 'Utile tous les jours', text: 'Mon PC, Modes en un clic, vérificateur d’arnaque, idée de jeu pour ce soir, recherche Ctrl+K et scènes OBS.', done: true },
   { when: 'v0.9.30', title: 'Tout à la souris', text: 'Vue d’ensemble à ranger directement sur la page, menu qui se réduit, raccourcis clavier et Stream Deck.', done: true },
   { when: 'v0.9.35', title: 'Pendant et après le live', text: 'Aperçu OBS fluide, chat Twitch, clips proposés, démarrage avec Windows et alertes sur le téléphone.', done: true },
+  { when: 'v0.9.38', title: 'Hune à ton image', text: 'Thèmes de couleur, menu à personnaliser, visite guidée, français ou anglais. Et Tout ranger, Outils et un panneau par-dessus le jeu.', done: true },
+  { when: 'v1.0', title: 'La première grande version', text: 'Assistant à qui tout demander, barre du haut, vue d’ensemble réglable bloc par bloc, et chaque page revue une par une.', done: true },
+  { when: 'v1.0.1', title: 'Parle, il s’en occupe', text: 'Micro, rappels, PC et serveur côte à côte, vignette en jeu à ton goût, scènes OBS à décorer (chat, contours, défi) et page Réglages réunie.', done: true },
 ]
 
 function Roadmap({ items }: { items: typeof roadmap }) {
@@ -90,6 +99,7 @@ export function LandingPage() {
           <div className="hero-actions">
             <a className="button button-lg button-primary" href="#/overview">Ouvrir la démo →</a>
             <a className="button button-lg" href={RELEASES} target="_blank" rel="noopener noreferrer">Télécharger l’app</a>
+            <a className="button button-lg" href={GUIDE}>Comment installer ?</a>
             <a className="button button-lg" href={REPO} target="_blank" rel="noopener noreferrer">Voir le code sur GitHub</a>
           </div>
           <p className="hint"><span className="status-dot" aria-hidden />La démo tourne dans ton navigateur avec des données fictives. Rien à installer.</p>
@@ -97,8 +107,17 @@ export function LandingPage() {
       </section>
 
       <div className="wrap">
+        <section className="block" id="hune">
+          <div className="block-top"><h2 className="label">C’est quoi, Hune ?</h2></div>
+          <div className="about">
+            <p><b>Hune est un dashboard tout-en-un pour Windows</b> : une application gratuite et open source qui réunit l’entretien de ton PC, sa sécurité, tes jeux, tes lives Twitch et ton montage vidéo.</p>
+            <p>Elle t’aide à nettoyer ton PC, à comprendre pourquoi il rame, à reconnaître un SMS d’arnaque, à piloter OBS et à découper tes rediffusions. Elle tourne sur ton ordinateur, sans compte à créer.</p>
+            <p>Son nom vient de la marine : la hune est la plateforme en haut du mât, d’où l’on voit tout arriver.</p>
+          </div>
+        </section>
+
         <section className="block" id="apercu">
-          <div className="block-top"><p className="label">Aperçu</p></div>
+          <div className="block-top"><h2 className="label">Aperçu</h2></div>
           <div className="shots">
             {shots.map((s) => (
               <a key={s.src} className="shot" href={s.href}>
@@ -111,7 +130,7 @@ export function LandingPage() {
         </section>
 
         <section className="block" id="fonctionnalites">
-          <div className="block-top"><p className="label">Fonctionnalités</p></div>
+          <div className="block-top"><h2 className="label">Fonctionnalités</h2></div>
           <div className="boxes boxes-2">
             {features.map((f) => (
               <article key={f.title} className={`box feature ${f.soon ? 'is-soon' : ''}`}>
@@ -124,7 +143,7 @@ export function LandingPage() {
         </section>
 
         <section className="block" id="installer">
-          <div className="block-top"><p className="label">Installer</p></div>
+          <div className="block-top"><h2 className="label">Installer</h2></div>
           <ol className="steps">
             <li>
               <b>Télécharge</b> le fichier de ton système sur la <a href={RELEASES} target="_blank" rel="noopener noreferrer">page Releases</a>.
@@ -141,7 +160,7 @@ export function LandingPage() {
         </section>
 
         <section className="block" id="securite">
-          <div className="block-top"><p className="label">Sécurité</p></div>
+          <div className="block-top"><h2 className="label">Sécurité</h2></div>
           <ul className="rows">
             <li><span className="row-title">Local uniquement</span><span className="row-meta">127.0.0.1</span><p className="row-desc">Par défaut, Hune ne répond qu’à ton propre PC : personne d’autre sur le réseau ne peut l’interroger.</p></li>
             <li><span className="row-title">Jeton secret</span><span className="row-meta">bearer</span><p className="row-desc">Chaque requête de données exige un jeton aléatoire, généré au premier lancement.</p></li>
@@ -151,7 +170,7 @@ export function LandingPage() {
         </section>
 
         <section className="block" id="feuille-de-route">
-          <div className="block-top"><p className="label">Feuille de route</p></div>
+          <div className="block-top"><h2 className="label">Feuille de route</h2></div>
           <Roadmap items={roadmap.slice(-4)} />
           <details className="howto">
             <summary>Voir les étapes précédentes</summary>
@@ -165,6 +184,7 @@ export function LandingPage() {
           <div className="hero-actions">
             <a className="button button-lg button-primary" href="#/overview">Ouvrir la démo →</a>
             <a className="button button-lg" href={RELEASES} target="_blank" rel="noopener noreferrer">Télécharger l’app</a>
+            <a className="button button-lg" href={GUIDE}>Comment installer ?</a>
           </div>
         </section>
       </div>

@@ -40,21 +40,28 @@ var sources = []source{
 	{name: "modes.json", only: []string{"modes"}},
 	{name: "shortcuts.json"},
 	{name: "panel.json"},
+	{name: "challenge.json"},
+	{name: "challenge-image.json"},
+	{name: "voice.json", only: []string{"on", "sound"}}, // le micro lui-même est propre à ce PC
 	{name: "tidy.json", only: []string{"choices"}},
 	{name: "editor.json"},
 	{name: "publish.json", secret: true},
+	{name: "notices.json"},
+	{name: "reminders.json", only: []string{"reminders"}, lists: []string{"reminders"}},
 	{name: "backups.json", lists: []string{""}},
 }
 
 // leftOut : les fichiers laissés sur chaque PC, et pourquoi.
 var leftOut = map[string]string{
-	"auth.json":    "mot de passe de ce Hune-là",
-	"deck.json":    "clé du Stream Deck, propre à ce PC",
-	"actions.json": "adresses bloquées dans le pare-feu de ce PC",
-	"toolbox.json": "dernier rangement des téléchargements de ce PC",
-	"history.db":   "événements de sécurité de ce PC",
-	"savings.db":   "applis évitées sur ce PC",
-	"clips.db":     "comptes du chat, gardés 60 jours",
+	"auth.json":     "mot de passe de ce Hune-là",
+	"deck.json":     "clé du Stream Deck, propre à ce PC",
+	"chat-obs.json": "clé du chat dans OBS : une autre est créée, et OBS reçoit la nouvelle adresse",
+	"actions.json":  "adresses bloquées dans le pare-feu de ce PC",
+	"server.json":   "clé du serveur, une par PC",
+	"toolbox.json":  "dernier rangement des téléchargements de ce PC",
+	"history.db":    "événements de sécurité de ce PC",
+	"savings.db":    "applis évitées sur ce PC",
+	"clips.db":      "comptes du chat, gardés 60 jours",
 }
 
 // Known dit si un fichier de réglages a été pensé pour la sauvegarde.

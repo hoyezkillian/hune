@@ -1,6 +1,7 @@
 package gaming
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -43,6 +44,7 @@ func TestAutomaticAIUsesOllamaWhenItRuns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = m.store.Close() }) // Windows n'efface pas un fichier ouvert
 	if _, _, ok := m.AI(); ok {
 		t.Fatal("Ollama sans modèle : pas d'IA prête")
 	}
@@ -69,6 +71,7 @@ func TestAutomaticAIUsesOllamaWhenItRuns(t *testing.T) {
 func TestAutomaticAIWithoutOllama(t *testing.T) {
 	t.Setenv("HUNE_OLLAMA_URL", "http://127.0.0.1:1") // personne n'écoute
 	m, _ := New(filepath.Join(t.TempDir(), "gaming.json"), filepath.Join(t.TempDir(), "gaming.db"))
+	t.Cleanup(func() { _ = m.store.Close() }) // Windows n'efface pas un fichier ouvert
 	if st := m.ollama.Status(t.Context()); st.Running {
 		t.Fatal("Ollama vu alors qu'il ne tourne pas")
 	}
@@ -88,5 +91,21 @@ func TestOnThisPC(t *testing.T) {
 	}
 	if (AISettings{Kind: "anthropic", BaseURL: "http://localhost"}).OnThisPC() {
 		t.Error("Claude is never local")
+	}
+}
+
+// Une page fermée pendant la vérification ne fait pas passer Ollama pour éteint.
+func TestOllamaStatusSurvivesClosedPage(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"models":[{"name":"qwen2.5:7b"}]}`))
+	}))
+	defer srv.Close()
+	t.Setenv("HUNE_OLLAMA_URL", srv.URL)
+	o := newOllama()
+	closed, cancel := context.WithCancel(t.Context())
+	cancel()
+	o.Status(closed)
+	if st := o.Status(t.Context()); !st.Running || st.Model != "qwen2.5:7b" {
+		t.Fatalf("Ollama tourne, mais Hune le croit éteint : %+v", st)
 	}
 }

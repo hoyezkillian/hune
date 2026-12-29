@@ -1,13 +1,13 @@
 # Fabrique le paquet du Microsoft Store (dist/store/Hune.msix) à partir de dist/hune-windows-amd64.exe.
 # À lancer sous Windows, avec le SDK Windows (makeappx, makepri) :
-#   ./store/build.ps1 -Version v1.0.0
+#   ./store/build.ps1 -Version v1.0.1
 # Le paquet n'est pas signé : c'est le Store qui le signe, gratuitement, après l'avoir vérifié.
-param([string]$Version = 'v1.0.0', [string]$Exe = 'dist/hune-windows-amd64.exe')
+param([string]$Version = 'v1.0.1', [string]$Exe = 'dist/hune-windows-amd64.exe')
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 
 if ($Version -notmatch '^v?(\d+)\.(\d+)\.(\d+)$') { throw "Version illisible : $Version" }
-if ([int]$Matches[1] -eq 0) { throw 'Le Store refuse une version qui commence par 0 : il attend la v1.0.0.' }
+if ([int]$Matches[1] -eq 0) { throw 'Le Store refuse une version qui commence par 0.' }
 $number = "$($Matches[1]).$($Matches[2]).$($Matches[3]).0" # le dernier nombre est réservé au Store
 
 $id = Get-Content store/identity.json -Raw -Encoding utf8 | ConvertFrom-Json

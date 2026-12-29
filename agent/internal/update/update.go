@@ -46,12 +46,15 @@ type Info struct {
 	// Store : version du Microsoft Store, qui la met à jour lui-même.
 	Store    bool   `json:"store"`
 	NotesURL string `json:"notesUrl"`
-	Error    string `json:"error"`
+	// News : ce qu'apporte Latest, à lire avant de mettre à jour.
+	News  News   `json:"news"`
+	Error string `json:"error"`
 }
 
 type release struct {
 	TagName string `json:"tag_name"`
 	HTMLURL string `json:"html_url"`
+	Body    string `json:"body"`
 	Assets  []struct {
 		Name   string `json:"name"`
 		URL    string `json:"browser_download_url"`
@@ -132,7 +135,7 @@ func (m *Module) Routes(add func(string, http.HandlerFunc)) {
 func (m *Module) Check(ctx context.Context) Info { return m.check(ctx, false) }
 
 func (m *Module) check(ctx context.Context, fresh bool) Info {
-	info := Info{Current: m.Version, Supported: m.supported(), Store: winstore.Active()}
+	info := Info{Current: m.Version, Supported: m.supported(), Store: winstore.Active(), News: parseNews("")}
 	if !info.Supported {
 		return info
 	}
@@ -143,6 +146,7 @@ func (m *Module) check(ctx context.Context, fresh bool) Info {
 	}
 	info.Latest, info.NotesURL = rel.TagName, rel.HTMLURL
 	info.Available = Newer(m.Version, rel.TagName)
+	info.News = parseNews(rel.Body)
 	return info
 }
 
@@ -164,6 +168,9 @@ func (m *Module) latest(ctx context.Context, fresh bool) (release, error) {
 	if since := time.Since(m.checked); since < 30*time.Second || (!fresh && since < CheckEvery) {
 		return m.last, m.lastErr
 	}
+	// Une page fermée en route ne doit pas passer pour une panne de GitHub pendant 10 min.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+	defer cancel()
 	m.checked = time.Now()
 	m.last, m.lastErr = m.fetch(ctx)
 	return m.last, m.lastErr
@@ -200,7 +207,9 @@ func (m *Module) fetch(ctx context.Context) (release, error) {
 }
 
 // Apply télécharge la nouvelle version, la met à la place du .exe actuel et relance.
+// Une fois lancée, elle va au bout même si la page est fermée.
 func (m *Module) Apply(ctx context.Context) error {
+	ctx = context.WithoutCancel(ctx)
 	m.mu.Lock()
 	if m.busy {
 		m.mu.Unlock()

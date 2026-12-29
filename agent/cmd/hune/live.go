@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"time"
 
+	"github.com/hoyezkillian/hune/agent/internal/challenge"
 	"github.com/hoyezkillian/hune/agent/internal/gaming"
 	"github.com/hoyezkillian/hune/agent/internal/home"
 	"github.com/hoyezkillian/hune/agent/internal/live"
@@ -23,7 +25,7 @@ func (t twitchForLive) LiveNow() (bool, string, string, int) {
 }
 
 // liveDeps branche le Mode Live sur les autres modules.
-func liveDeps(collector *system.Collector, sec *security.Collector, homeMod *home.Module, tw *twitch.Module, gm *gaming.Module) live.Deps {
+func liveDeps(collector *system.Collector, sec *security.Collector, homeMod *home.Module, tw *twitch.Module, gm *gaming.Module, ch *challenge.Module) live.Deps {
 	return live.Deps{
 		Procs: func() []live.ProcInfo {
 			top := homeMod.Procs.Top()
@@ -54,7 +56,14 @@ func liveDeps(collector *system.Collector, sec *security.Collector, homeMod *hom
 			}
 			return &live.Game{Name: s.Name, FPS: s.FPSNow, GPUTemp: temp, Exes: gm.CurrentExes(ctx)}
 		},
-		Risk:   func() string { return sec.Report().Detection.Risk.Level },
-		Twitch: twitchForLive{tw},
+		Risk:     func() string { return sec.Report().Detection.Risk.Level },
+		Twitch:   twitchForLive{tw},
+		PageOpen: func(id string) bool { return tw.ChatOpen(id) || ch.Open(id) },
+		LiveSince: func() time.Time {
+			if l := tw.LiveNow(); l != nil {
+				return l.StartedAt
+			}
+			return time.Time{}
+		},
 	}
 }

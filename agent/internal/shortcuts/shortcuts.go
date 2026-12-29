@@ -18,15 +18,16 @@ import (
 	"time"
 
 	"github.com/hoyezkillian/hune/agent/internal/httpx"
+	"github.com/hoyezkillian/hune/agent/internal/safefile"
 )
 
 // Action : ce qu'un raccourci peut faire. ID vaut « famille:nom », par exemple « scene:Pause ».
 type Action struct {
 	ID    string `json:"id"`
-	Group string `json:"group"` // panel, scene, sound, live, mode, tool
+	Group string `json:"group"` // panel, scene, sound, live, challenge, mode, tool
 	Label string `json:"label"`
 	On    bool   `json:"on"`  // scène affichée, son coupé, live ou enregistrement en cours
-	Mic   bool   `json:"mic"` // ce son est un micro (pour le dessin de la touche)
+	Mic   bool   `json:"mic"` // un micro (pour le dessin de la touche)
 }
 
 // Source : un module qui propose des actions.
@@ -212,6 +213,8 @@ func labelOf(id string) string {
 		return "Enregistrement"
 	case "live:replay":
 		return "Garder le moment"
+	case "voice:toggle":
+		return "Parler à Hune"
 	case "panel:toggle":
 		return "Panneau Hune"
 	case "mode:game":
@@ -355,7 +358,7 @@ func (m *Module) Rename(from, to string) {
 
 func (m *Module) saveLocked() error {
 	b, _ := json.MarshalIndent(m.data, "", "  ")
-	return os.WriteFile(m.path, b, 0o600)
+	return safefile.Write(m.path, b, 0o600)
 }
 
 func (m *Module) Routes(add func(string, http.HandlerFunc)) {

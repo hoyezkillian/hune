@@ -32,7 +32,7 @@ type Attacker struct {
 	First      time.Time `json:"first"`
 	Last       time.Time `json:"last"`
 	BruteForce bool      `json:"bruteForce"` // rafale de 5 échecs ou plus en 10 min
-	Succeeded  bool      `json:"succeeded"`  // la même source a fini par se connecter !
+	Succeeded  bool      `json:"succeeded"`  // après plusieurs échecs, la même source a fini par se connecter !
 	Blocked    bool      `json:"blocked"`    // adresse bloquée depuis Hune (package actions)
 }
 
@@ -84,17 +84,32 @@ var sensitivePorts = map[uint32]string{
 	3389: "bureau à distance", 5432: "PostgreSQL", 5900: "VNC", 6379: "Redis", 27017: "MongoDB",
 }
 
+// guesses : à partir de combien d'échecs une source n'est plus quelqu'un qui s'est trompé de
+// touche. Sur le réseau de la maison, on laisse plus de marge : c'est presque toujours toi.
+func guesses(scope string) int {
+	if scope == "internet" {
+		return 3
+	}
+	return 5
+}
+
+// hostile : cette source cherche vraiment un mot de passe.
+func (a Attacker) hostile() bool {
+	return a.BruteForce || a.Succeeded || a.Failures >= guesses(a.Scope)
+}
+
 // FindAttackers regroupe les échecs de connexion par source, du plus insistant au moins insistant.
 func FindAttackers(events []Event) []Attacker {
 	by := map[string]*Attacker{}
-	success := map[string]bool{}
+	success := map[string][]time.Time{}
+	failed := map[string][]time.Time{}
 	for _, e := range events {
 		key := e.SourceIP
 		if key == "" {
 			key = "compte " + e.User
 		}
 		if e.Kind == "login_success" && e.SourceIP != "" {
-			success[e.SourceIP] = true
+			success[e.SourceIP] = append(success[e.SourceIP], e.Time)
 		}
 		if e.Kind != "login_failed" {
 			continue
@@ -108,6 +123,7 @@ func FindAttackers(events []Event) []Attacker {
 			by[key] = a
 		}
 		a.Failures++
+		failed[key] = append(failed[key], e.Time)
 		if e.Time.Before(a.First) {
 			a.First = e.Time
 		}
@@ -123,7 +139,16 @@ func FindAttackers(events []Event) []Attacker {
 	}
 	out := make([]Attacker, 0, len(by))
 	for _, a := range by {
-		a.Succeeded = success[a.Source]
+		// Une connexion réussie n'inquiète que si elle vient après une série d'échecs.
+		for _, ok := range success[a.Source] {
+			before := 0
+			for _, t := range failed[a.Source] {
+				if t.Before(ok) {
+					before++
+				}
+			}
+			a.Succeeded = a.Succeeded || before >= guesses(a.Scope)
+		}
 		out = append(out, *a)
 	}
 	sort.Slice(out, func(i, j int) bool {
@@ -145,7 +170,7 @@ func FindSuspicious(conns []Conn, listening []Listener, attackers []Attacker) []
 	}
 	hostile := map[string]bool{}
 	for _, a := range attackers {
-		hostile[a.Source] = true
+		hostile[a.Source] = a.hostile()
 	}
 	out := []Suspicious{}
 	for _, c := range conns {
@@ -190,7 +215,7 @@ func ScoreRisk(r Report) Risk {
 		for _, a := range p.Antivirus {
 			onlyDefender = onlyDefender && strings.Contains(strings.ToLower(a), "defender")
 		}
-		if onlyDefender && !p.DefenderEnabled {
+		if onlyDefender && !p.DefenderEnabled && !p.defenderUnknown {
 			add(30, "Antivirus désactivé")
 		}
 		if p.DefenderEnabled && !p.RealTime {
@@ -274,6 +299,12 @@ func ScoreRisk(r Report) Risk {
 	return Risk{Score: score, Level: level, Factors: f}
 }
 
+// windowsOwn : port que Windows ouvre et referme tout seul. 2869/TCP sert à recevoir les nouvelles
+// des appareils de la maison (box, télé, enceintes : UPnP, « SSDP event notification » dans la liste
+// de Microsoft) ; il apparaît à chaque découverte. Seul le système lui-même est cru, à son numéro de
+// processus (4, toujours le noyau) et non à son nom : un autre programme sur ce port reste signalé.
+func windowsOwn(l Listener) bool { return l.Port == 2869 && l.PID == 4 }
+
 // portWatch retient les ports exposés vus au premier relevé ; ceux qui apparaissent ensuite sont « nouveaux ».
 type portWatch struct {
 	baseline map[uint32]bool
@@ -285,7 +316,7 @@ func (w *portWatch) update(listening []Listener, now time.Time) []NewPort {
 	for _, l := range listening {
 		// Les ports au-delà de 49152 sont attribués au hasard par le système
 		// (Spotify, Discord…) : trop de bruit pour les suivre.
-		if l.Exposed && l.Port < 49152 {
+		if l.Exposed && l.Port < 49152 && !windowsOwn(l) {
 			open[l.Port] = l
 		}
 	}

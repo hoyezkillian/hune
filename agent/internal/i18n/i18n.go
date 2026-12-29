@@ -19,6 +19,8 @@ import (
 	"sync/atomic"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/hoyezkillian/hune/agent/internal/safefile"
 )
 
 const (
@@ -81,7 +83,7 @@ func (m Module) Routes(add func(string, http.HandlerFunc)) {
 			return
 		}
 		b, _ := json.Marshal(in)
-		if err := os.WriteFile(filepath.Join(m.Dir, fileName), b, 0o600); err != nil {
+		if err := safefile.Write(filepath.Join(m.Dir, fileName), b, 0o600); err != nil {
 			http.Error(w, `{"error":"language not saved"}`, http.StatusInternalServerError)
 			return
 		}
@@ -288,7 +290,7 @@ func sameCase(from, to string) string {
 
 // yours : ce que l'utilisateur a écrit ou choisi, ou un nom. Jamais traduit.
 var yours = map[string]bool{"name": true, "game": true, "content": true, "aiText": true, "url": true, "path": true, "question": true, "user": true,
-	"login": true, "notes": true, "tags": true, "channel": true, "id": true, "author": true, "model": true, "folder": true, "files": true, "announceText": true}
+	"login": true, "notes": true, "tags": true, "channel": true, "id": true, "author": true, "model": true, "folder": true, "files": true, "announceText": true, "description": true, "favorites": true, "partial": true}
 
 // sentences : les champs où Hune écrit plusieurs phrases à la suite. Ailleurs, seul un texte connu en entier est traduit.
 var sentences = map[string]bool{"message": true, "text": true, "reason": true, "detail": true, "verdict": true, "headline": true, "warnings": true}

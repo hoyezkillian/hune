@@ -54,6 +54,7 @@
   "Stockage physique": "Physical storage",
   "{0} %": "{0}%",
   "Vois ce que ton PC a dans le ventre, et mets tes dossiers à l’abri.": "See what your PC is made of, and keep your folders safe.",
+  "environ {0} °C": "about {0} °C",
   "{0} cœurs": "{0} cores",
   "Mémoire": "Memory",
   "{0} / {1} Go": "{0} / {1} GB",
@@ -71,7 +72,6 @@
   "Activité des disques": "Disk activity",
   "lu {0} · écrit": "read {0} · written",
   "écriture": "write",
-  "actifs /": "active /",
   "Aucun service suivi sur cette machine.": "No monitored service on this machine.",
   "en échec": "failed",
   "Hune te prévient si…": "Hune warns you if…",
@@ -88,5 +88,7 @@
   "toutes les {0} semaines": "every {0} weeks",
   "chaque semaine": "every week",
   "lecture": "read",
-  "actif": "on"
+  "actif": "on",
+  "actif{0}": "active",
+  "Ensemble": "Together"
 }

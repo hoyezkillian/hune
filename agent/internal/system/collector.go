@@ -5,6 +5,7 @@ import (
 	"log"
 	"math"
 	"net"
+	"strings"
 	"sync"
 	"time"
 
@@ -27,6 +28,7 @@ type Collector struct {
 	machine  Machine
 	metrics  Metrics
 	hardware Hardware
+	cpuTemp  *float64            // nil : ce PC ne la donne pas
 	hist     map[string]*History // un historique par mesure ("cpu", "ram", "netRx"…)
 
 	// Compteurs de la mesure précédente, pour calculer des débits (octets/s).
@@ -54,6 +56,8 @@ func (c *Collector) Run(ctx context.Context) {
 		c.hardware = hw
 		c.mu.Unlock()
 	}()
+
+	go c.watchTemp(ctx, readZones, tempEvery)
 
 	// Le CPU se mesure par différence entre deux lectures : on fait une première
 	// lecture "à blanc", sinon la toute première valeur serait fausse (souvent 100 %).
@@ -191,7 +195,9 @@ func (c *Collector) Machine() Machine {
 func (c *Collector) Metrics() Metrics {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	return c.metrics
+	m := c.metrics
+	m.CPUTemp = c.cpuTemp
+	return m
 }
 
 func (c *Collector) Hardware() Hardware {
@@ -202,6 +208,10 @@ func (c *Collector) Hardware() Hardware {
 	return hw
 }
 
+// readOnlyImage : CD, DVD, image .iso montée ou paquet snap. Toujours pleins à 100 % par
+// nature : les compter ferait une fausse alerte « disque plein ».
+var readOnlyImage = map[string]bool{"cdfs": true, "udf": true, "iso9660": true, "squashfs": true, "erofs": true}
+
 func readDisks(ctx context.Context) []Disk {
 	parts, err := disk.PartitionsWithContext(ctx, false) // false = disques physiques seulement
 	if err != nil {
@@ -210,6 +220,9 @@ func readDisks(ctx context.Context) []Disk {
 	}
 	disks := []Disk{}
 	for _, p := range parts {
+		if readOnlyImage[strings.ToLower(p.Fstype)] {
+			continue
+		}
 		u, err := disk.UsageWithContext(ctx, p.Mountpoint)
 		if err != nil || u.Total < gb {
 			continue // lecteur vide ou minuscule (CD, partition système…)

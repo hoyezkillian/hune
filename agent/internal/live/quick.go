@@ -60,7 +60,7 @@ func (m *Module) readQuick(ctx context.Context) ([]QuickAction, error) {
 		return nil, err
 	}
 	var out []QuickAction
-	for _, n := range names {
+	for _, n := range m.arrange(names) {
 		out = append(out, QuickAction{ID: "scene:" + n, Group: "scene", Label: n, On: n == current})
 	}
 	inputs, err := m.obs.inputs(ctx)

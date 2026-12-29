@@ -1,15 +1,27 @@
 // Scènes OBS de la démo : de fausses scènes qu'on peut vraiment manipuler (rien n'est enregistré).
-import type { ObsChoice, ObsItem, ObsItemChange, ObsKind, ObsRect, ObsSource, ObsState } from './types'
+import { drawChallengePanel } from '../modules/stream/panelDraw'
+import { demoChallenge } from './mockChallenge'
+import type { ObsChatLook, ObsDecor, ObsChoice, ObsItem, ObsItemChange, ObsKind, ObsRect, ObsSource, ObsState } from './types'
 
 const full: ObsRect = { x: 0, y: 0, w: 1, h: 1 }
 const cam: ObsRect = { x: 0.72, y: 0.72, w: 0.26, h: 0.26 }
+const chatLook: ObsChatLook = { background: '#0b0b0a', opacity: 60, size: 28, fade: 0, commands: false, bubbles: false, names: '', border: 0, color: '#ffffff', radius: 50, top: false }
+const noDecor: ObsDecor = { border: 0, color: '#ffffff', radius: 0, fade: 0, opacity: 100 }
+const challengePlace: ObsRect = { x: 0.02, y: 0.04, w: 0.4, h: 0.36 }
+const chatPlace: ObsRect = { x: 0.72, y: 0.04, w: 0.26, h: 0.62 }
 const line: ObsRect = { x: 0.15, y: 0.42, w: 0.7, h: 0.16 }
 const item = (id: number, name: string, kind: ObsKind, rect: ObsRect | null = full, shared: string[] = []): ObsItem =>
-  ({ id, name, kind, visible: true, rect, ratio: rect ? (rect.w / rect.h) * (16 / 9) : 0, shared })
+  ({ id, name, kind, visible: true, rect, ratio: rect && kind === 'text' ? (rect.w / rect.h) * (16 / 9) : 16 / 9, shared, crop: { l: 0, t: 0, r: 0, b: 0 }, stretched: false, chat: kind === 'chat' ? chatLook : null, decor: ['text', 'color', 'chat', 'challenge'].includes(kind) ? null : noDecor, behind: null })
 
-const texts: Record<string, string> = { Texte: 'Ça commence bientôt', 'Texte 2': 'Je reviens tout de suite' }
+// Noms écrits comme des valeurs, jamais comme des clés : une clé ne se traduit pas, et la scène reste vide en anglais.
+const chatLines: [string, string, string][] = [
+  ['m0nkey', '#7ab8ff', 'on part sur Malenia ce soir ?'], ['lea_gg', '#ff9ccb', 'le son est nickel'], ['Nox', '#b9e06a', 'esquive à gauche !!'], ['Pixeline', '#ffffff', 'première fois ici, sympa le live'],
+]
+const texts: Record<string, string> = Object.fromEntries([['Texte', 'Ça commence bientôt'], ['Texte 2', 'Je reviens tout de suite']])
 const colors: Record<string, string> = {}
-const picked: Record<string, string | number> = { Écran: 'left', Jeu: '', Webcam: 'cam', Micro: 'usb', 'Son du PC': 'default' }
+const picked: Record<string, string | number> = Object.fromEntries([['Écran', 'left'], ['Jeu', ''], ['Webcam', 'cam'], ['Micro', 'usb'], ['Son du PC', 'default']])
+
+const behindPhotos: Record<string, string> = {}
 
 const devices = {
   mic: [['default', 'Par défaut', 'celui choisi dans Windows'], ['usb', 'Blue Yeti', ''], ['cam', 'Logitech C920', '']],
@@ -47,7 +59,8 @@ let state: ObsState = {
     { name: 'Son du PC', kind: 'desktop', muted: false, volume: 60 },
   ],
   transition: 'Fondu', transitions: ['Coupure', 'Fondu'],
-  kinds: ['screen', 'game', 'window', 'webcam', 'text', 'image', 'web'],
+  kinds: ['screen', 'game', 'window', 'webcam', 'chat', 'challenge', 'text', 'image', 'web'],
+  favorites: ['En jeu', 'Pause'], cuts: ['nvidia', 'green'],
 }
 
 const listeners = new Set<() => void>()
@@ -55,7 +68,7 @@ const update = (next: Partial<ObsState>) => { state = { ...state, ...next }; lis
 const editItems = (scene: string, f: (items: ObsItem[]) => ObsItem[]) =>
   update({ scenes: state.scenes.map((s) => (s.name === scene ? { ...s, items: f(s.items) } : s)) })
 
-type Body = { show?: boolean; device?: string | number; scene: string; id: number; name: string; kind: ObsKind; text?: string; muted?: boolean; volume?: number } & ObsItemChange
+type Body = { on?: boolean; scenes?: string[]; template?: string; show?: boolean; device?: string | number; scene: string; id: number; name: string; kind: ObsKind; text?: string; muted?: boolean; volume?: number } & ObsItemChange
 
 function apply(method: string, path: string, b: Body): unknown {
   const url = new URL(path, 'http://demo')
@@ -63,13 +76,32 @@ function apply(method: string, path: string, b: Body): unknown {
   switch (`${method} ${url.pathname}`) {
     case 'POST /window': update({ window: b.show ? 'shown' : 'hidden' }); return
     case 'POST /switch': update({ current: b.scene }); return
+    case 'PUT /order': { const list = b.scenes ?? []; update({ scenes: [...state.scenes].sort((x, y) => list.indexOf(x.name) - list.indexOf(y.name)) }); return }
+    case 'PUT /favorite': {
+      const others = state.favorites.filter((f) => f !== b.scene)
+      update({ favorites: b.on ? [...others, b.scene] : others })
+      return
+    }
+    case 'POST /scenes': {
+      if (b.template !== 'end') break
+      const name = 'Fin'
+      if (!state.scenes.some((s) => s.name === name)) update({ scenes: [...state.scenes, { name, items: [item(1, 'Fond 2', 'color')] }] })
+      return { scenes: [name], warnings: [] }
+    }
     case 'PUT /transition': update({ transition: b.name }); return
     case 'PUT /sound': if (b.device !== undefined) picked[b.name] = b.device; update({ sounds: state.sounds.map((s) => (s.name === b.name ? { ...s, muted: b.muted ?? s.muted, volume: b.volume ?? s.volume } : s)) }); return
     case 'PUT /items':
+      if (b.behind) { // comme dans OBS : la photo suit la webcam dans toutes ses scènes
+        const { image, off, ...behind } = b.behind
+        const name = state.scenes.find((s) => s.name === scene)?.items.find((x) => x.id === b.id)?.name ?? ''
+        if (image) behindPhotos[name] = `data:image/jpeg;base64,${image}`
+        update({ scenes: state.scenes.map((s) => ({ ...s, items: s.items.map((x) => (x.name === name ? { ...x, behind: off ? null : behind } : x)) })) })
+      }
       editItems(scene, (items) => {
         const i = items.findIndex((x) => x.id === b.id)
         if (i < 0) return items
-        const it = { ...items[i], visible: b.visible ?? items[i].visible, rect: b.rect ?? items[i].rect }
+        const it = { ...items[i], visible: b.visible ?? items[i].visible, rect: b.rect ?? items[i].rect, crop: b.crop ?? items[i].crop, stretched: b.stretch ?? items[i].stretched, chat: b.chat ?? items[i].chat, decor: b.decor ?? items[i].decor }
+        if (it.rect && it.decor) it.ratio = (16 / 9) * (1 - it.crop.l - it.crop.r) / (1 - it.crop.t - it.crop.b)
         if (b.choice !== undefined) picked[it.name] = b.choice
         if (b.text !== undefined) texts[it.name] = b.text
         if (b.color !== undefined) colors[it.name] = b.color
@@ -86,7 +118,7 @@ function apply(method: string, path: string, b: Body): unknown {
     }
     case 'DELETE /items': editItems(scene, (items) => items.filter((x) => x.id !== Number(url.searchParams.get('id')))); return
     case 'POST /items': {
-      const names: Partial<Record<ObsKind, string>> = { screen: 'Écran', game: 'Jeu', window: 'Fenêtre', webcam: 'Webcam', text: 'Texte' }
+      const names: Partial<Record<ObsKind, string>> = { screen: 'Écran', game: 'Jeu', window: 'Fenêtre', webcam: 'Webcam', chat: 'Chat', challenge: 'Défi', text: 'Texte' }
       const base = names[b.kind]
       if (!base) break
       const used = state.scenes.flatMap((s) => s.items.map((i) => i.name))
@@ -95,12 +127,14 @@ function apply(method: string, path: string, b: Body): unknown {
       const id = Math.max(0, ...(state.scenes.find((s) => s.name === scene)?.items ?? []).map((i) => i.id)) + 1
       const needsChoice = b.kind === 'screen' || b.kind === 'window' || b.kind === 'webcam'
       if (b.text) texts[name] = b.text
-      editItems(scene, (items) => [{ ...item(id, name, b.kind, b.kind === 'webcam' ? cam : b.kind === 'text' ? line : full), visible: !needsChoice }, ...items])
+      editItems(scene, (items) => [{ ...item(id, name, b.kind, b.kind === 'webcam' ? cam : b.kind === 'chat' ? chatPlace : b.kind === 'challenge' ? challengePlace : b.kind === 'text' ? line : full), visible: !needsChoice }, ...items])
       return { id, name, needsChoice }
     }
   }
   throw new Error('Disponible dans l’application (.exe) : ici, ce sont des données de démo.')
 }
+
+demoChallenge.subscribe(() => update({ scenes: state.scenes.map((s) => ({ ...s })) })) // les aperçus se redessinent
 
 export const demoObs = {
   get state() { return state },
@@ -115,6 +149,58 @@ export function demoSource(name: string): ObsSource {
   return { kind, text: texts[name] ?? '', color: colors[name] ?? '#ffffff', url: '', choices: (kind && choices[kind] ? choices[kind] : []).map((c) => ({ ...c, current: picked[name] === c.value })) }
 }
 
+/** Contour, coins, fondu et opacité, comme l'agent les dessine pour OBS (live/decor.go). */
+function dress(r: ObsRect, d: ObsDecor, n: number, body: string): string {
+  if (!d.border && !d.radius && !d.fade && d.opacity === 100) return body
+  const x = r.x * 160, y = r.y * 90, w = r.w * 160, h = r.h * 90, side = Math.min(w, h)
+  const b = (d.fade ? 0 : d.border / 1000) * side, f = (d.fade / 100) * side, round = Math.max(d.radius / 100, Math.min(0.5, d.fade / 100)) * side
+  const box = (inset: number, more: string) => `<rect x="${x + inset}" y="${y + inset}" width="${Math.max(0, w - 2 * inset)}" height="${Math.max(0, h - 2 * inset)}" rx="${Math.max(0, round - inset)}" ${more}/>`
+  return `<defs><filter id="f${n}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${f / 4}"/></filter><mask id="m${n}" maskUnits="userSpaceOnUse" x="0" y="0" width="160" height="90">${box(f / 2, `fill="#fff"${f ? ` filter="url(#f${n})"` : ''}`)}</mask></defs>`
+    + `<g mask="url(#m${n})" opacity="${d.opacity / 100}">${body}${b ? box(b / 2, `fill="none" stroke="${d.color}" stroke-width="${b}"`) : ''}</g>`
+}
+
+/** Le défi, par le même dessin que la page donnée à OBS. */
+function drawChallenge(r: ObsRect): string {
+  // Une image dans une image ne se charge pas : les jeux gardent leurs initiales.
+  const { svg } = drawChallengePanel(demoChallenge.state, r.w * 1920, r.h * 1080, { picture: demoChallenge.image, cover: (g) => g.image })
+  return `<g transform="translate(${r.x * 160} ${r.y * 90}) scale(${160 / 1920})">${svg}</g>`
+}
+
+/** Le chat tel que la page donnée à OBS le dessine (agent : twitch/overlay.html). */
+function drawChat(r: ObsRect, look: ObsChatLook): string {
+  const px = 90 / 1080, size = look.size * px, x = r.x * 160, y = r.y * 90, w = r.w * 160, h = r.h * 90
+  const light = parseInt(look.background.slice(1, 3) || '0', 16) > 150
+  const ink = light ? '#141413' : '#fff'
+  const wide = Math.max(4, Math.floor((w - size * 1.2) / (size * 0.56)))
+  const rows: string[] = []
+  for (const [name, color, text] of chatLines) {
+    let row = `<tspan fill="${light ? ink : color}">${name}</tspan> : `, length = name.length + 3
+    for (const word of text.split(' ')) {
+      if (length + word.length > wide) { rows.push(row); row = ''; length = 0 }
+      row += `${escape(word)} `
+      length += word.length + 1
+    }
+    rows.push(row)
+  }
+  const back = `fill="${look.background}" fill-opacity="${look.opacity / 100}"`, edge = look.border ? ` stroke="${look.color}" stroke-width="${(size * look.border) / 100}"` : ''
+  const round = (size * look.radius) / 100
+  if (look.bubbles) {
+    let end = y + h
+    return [...chatLines].reverse().map(([name, color, text]) => {
+      const tag = !!look.names, tall = size * 1.9, wide = Math.min(w, (text.length + (tag ? 0 : name.length + 3)) * size * 0.56 + size * 1.6)
+      const top = end - tall, left = x + (tag ? size * 0.45 : 0)
+      end = top - size * (tag ? 1.35 : 0.4)
+      if (end < y) return ''
+      const label = tag ? `<rect x="${x}" y="${top - size * 1.1}" width="${name.length * size * 0.62 + size * 1.4}" height="${size * 1.5}" rx="${Math.min(round, size * 0.75)}" fill="${look.names}"/><text x="${x + size * 0.7}" y="${top}" font-family="Inter, Segoe UI, sans-serif" font-weight="800" font-size="${size}" fill="#fff">${name}</text>` : ''
+      const said = `<text x="${left + size * 0.8}" y="${top + size * 1.35}" font-family="Inter, Segoe UI, sans-serif" font-weight="600" font-size="${size}" fill="${ink}">${tag ? '' : `<tspan fill="${light ? ink : color}">${name}</tspan> : `}${escape(text)}</text>`
+      return `<rect x="${left}" y="${top}" width="${wide}" height="${tall}" rx="${Math.min(round, tall / 2)}" ${back}${edge}/>${said}${label}`
+    }).join('')
+  }
+  const shown = rows.slice(-Math.max(1, Math.floor((h - size) / (size * 1.45))))
+  const lines = shown.map((l, i) => `<text x="${x + size * 0.6}" y="${y + h - size * 0.7 - (shown.length - 1 - i) * size * 1.45}" font-family="Inter, Segoe UI, sans-serif" font-weight="600" font-size="${size}" fill="${ink}"${look.background ? '' : ` stroke="#000" stroke-width="${size * 0.12}" paint-order="stroke"`}>${l}</text>`).join('')
+  return `${look.background || edge ? `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${round}" ${look.background ? back : 'fill="none"'}${edge}/>` : ''}${lines}`
+}
+
 const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 
 /** Dessin de chaque élément, dans un cadre de 160 × 90 étiré à sa place. */
@@ -123,7 +209,9 @@ function draw(i: ObsItem): string {
     case 'game':
       return '<rect width="160" height="90" fill="#2a3340"/><circle cx="118" cy="26" r="13" fill="#e8c27a"/><path d="M0 62 32 34 58 58 88 28 128 60 160 42V90H0Z" fill="#1b222c"/><path d="M0 76 44 60 92 74 160 62V90H0Z" fill="#10151c"/><path d="M76 74v-12l3-4 3 4v12z" fill="#d6d5cd"/><rect x="6" y="6" width="44" height="3" rx="1" fill="#b9472f"/><rect x="6" y="11" width="32" height="3" rx="1" fill="#5d8a5a"/>'
     case 'webcam':
-      return '<rect width="160" height="90" fill="#4a4d55"/><rect x="104" y="10" width="40" height="34" fill="#5d616b"/><circle cx="80" cy="38" r="16" fill="#d9b99b"/><path d="M62 36a18 18 0 0 1 36 0c-6-8-30-8-36 0Z" fill="#2b2320"/><path d="M44 90c2-24 16-32 36-32s34 8 36 32Z" fill="#23262c"/>'
+      return (i.behind
+        ? `<rect width="160" height="90"/><image href="${behindPhotos[i.name] ?? ''}" width="160" height="90" preserveAspectRatio="xMidYMid slice"/>`
+        : '<rect width="160" height="90" fill="#4a4d55"/><rect x="104" y="10" width="40" height="34" fill="#5d616b"/>') + '<circle cx="80" cy="38" r="16" fill="#d9b99b"/><path d="M62 36a18 18 0 0 1 36 0c-6-8-30-8-36 0Z" fill="#2b2320"/><path d="M44 90c2-24 16-32 36-32s34 8 36 32Z" fill="#23262c"/>'
     case 'screen':
     case 'window':
       return `<rect width="160" height="90" fill="${picked[i.name] === 'main' ? '#26384f' : '#30304a'}"/><rect x="14" y="10" width="92" height="58" rx="2" fill="#f1f0ea"/><rect x="14" y="10" width="92" height="7" fill="#c9c8c0"/><path d="M20 24h50M20 31h72M20 38h64M20 45h70M20 52h40" stroke="#9a9a92" stroke-width="2"/><rect x="92" y="34" width="54" height="40" rx="2" fill="#191918"/><path d="M97 42h24M97 48h36M97 54h18" stroke="#c8c7bf" stroke-width="2"/><rect y="84" width="160" height="6" fill="#16161a"/>`
@@ -134,14 +222,17 @@ function draw(i: ObsItem): string {
 
 export function demoShot(scene: string): string {
   const items = state.scenes.find((s) => s.name === scene)?.items ?? []
-  const body = items.filter((i) => i.visible && i.rect).reverse().map((i) => {
+  const body = items.filter((i) => i.visible && i.rect).reverse().map((i, n) => {
     const r = i.rect as ObsRect
     if (i.kind === 'text') {
       const t = texts[i.name] ?? ''
       const size = Math.min(r.h * 90 * 0.8, (r.w * 160) / Math.max(1, t.length * 0.54))
       return `<text x="${(r.x + r.w / 2) * 160}" y="${(r.y + r.h / 2) * 90 + size * 0.35}" font-family="Inter, Segoe UI, sans-serif" font-weight="700" font-size="${size}" fill="${colors[i.name] ?? '#fff'}" text-anchor="middle">${escape(t)}</text>`
     }
-    return `<svg x="${r.x * 160}" y="${r.y * 90}" width="${r.w * 160}" height="${r.h * 90}" viewBox="0 0 160 90" preserveAspectRatio="none">${draw(i)}</svg>`
+    if (i.chat) return drawChat(r, i.chat)
+    if (i.kind === 'challenge') return drawChallenge(r)
+    const c = i.crop
+    return dress(r, i.decor ?? noDecor, n, `<svg x="${r.x * 160}" y="${r.y * 90}" width="${r.w * 160}" height="${r.h * 90}" viewBox="${c.l * 160} ${c.t * 90} ${(1 - c.l - c.r) * 160} ${(1 - c.t - c.b) * 90}" preserveAspectRatio="none">${draw(i)}</svg>`)
   }).join('')
   return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><rect width="160" height="90"/>${body}</svg>`)}`
 }

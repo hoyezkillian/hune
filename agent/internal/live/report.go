@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"sort"
 	"time"
+
+	"github.com/hoyezkillian/hune/agent/internal/text"
 )
 
 // Sample : une mesure pendant le live (toutes les 5 s). Les compteurs d'images sont cumulés.
@@ -66,6 +68,8 @@ type Report struct {
 	Moments     []Moment   `json:"moments"`
 	Samples     []Sample   `json:"samples"` // une mesure par minute, pour le graphique
 }
+
+const maxMoments = 8
 
 func pct(part, total int) float64 {
 	if total <= 0 {
@@ -170,12 +174,19 @@ func BuildReport(id, title, game string, s []Sample, hasOBS bool) Report {
 	r.DroppedPct, r.RenderPct, r.EncodePct = pct(drop, tot), pct(rs, rt), pct(es, et)
 
 	// Moments : minutes où ça a coincé, avec les spectateurs présents à ce moment.
+	last := map[string]time.Time{} // dernière minute gênée, par sorte
 	add := func(w window, kind, level, text string) {
 		// une même gêne sur des minutes qui se suivent ne compte qu'une fois
-		for i := len(r.Moments) - 1; i >= 0; i-- {
-			m := r.Moments[i]
-			if m.Kind == kind && w.at.Sub(m.At) <= 2*time.Minute {
-				return
+		before, had := last[kind]
+		last[kind] = w.at
+		if had && w.at.Sub(before) <= 2*time.Minute {
+			for i := len(r.Moments) - 1; i >= 0; i-- { // elle a empiré : garder le pire
+				if m := &r.Moments[i]; m.Kind == kind {
+					if level == "critical" && m.Level != "critical" {
+						m.Level, m.Text = level, text
+					}
+					return
+				}
 			}
 		}
 		r.Moments = append(r.Moments, Moment{At: w.at, Offset: int(w.at.Sub(r.Start.Truncate(time.Minute)) / time.Minute), Kind: kind, Level: level, Text: text, Viewers: w.viewers})
@@ -200,8 +211,13 @@ func BuildReport(id, title, game string, s []Sample, hasOBS bool) Report {
 			Text: fmt.Sprintf("Pic à %d spectateurs", r.PeakViewers), Viewers: r.PeakViewers})
 	}
 	sort.SliceStable(r.Moments, func(i, j int) bool { return r.Moments[i].At.Before(r.Moments[j].At) })
-	if len(r.Moments) > 8 {
-		r.Moments = r.Moments[:8]
+	for i := len(r.Moments) - 1; i >= 0 && len(r.Moments) > maxMoments; i-- { // les plus graves et le pic restent
+		if r.Moments[i].Level == "warning" {
+			r.Moments = append(r.Moments[:i], r.Moments[i+1:]...)
+		}
+	}
+	if len(r.Moments) > maxMoments {
+		r.Moments = r.Moments[:maxMoments]
 	}
 
 	r.Verdict, r.Level = verdict(r)
@@ -235,12 +251,19 @@ func verdict(r Report) (string, string) {
 	switch {
 	case !r.HasOBS && r.CPUMax < 90:
 		return "Live sans souci côté PC. Branche OBS dans les réglages pour suivre aussi les images perdues.", "ok"
-	case r.DroppedPct >= 1 || had("network"):
-		return fmt.Sprintf("%.1f %% d'images perdues à cause de la connexion : baisse le débit vidéo dans OBS (Paramètres › Sortie) ou passe en câble.", r.DroppedPct), levelFor(r.DroppedPct, 5)
-	case r.RenderPct >= 1 || had("render"):
-		return fmt.Sprintf("OBS a raté %.1f %% des images au rendu : la carte graphique sature. Limite les FPS du jeu (par exemple à 60) pour lui laisser de la marge.", r.RenderPct), levelFor(r.RenderPct, 5)
-	case r.EncodePct >= 1 || had("encode"):
-		return fmt.Sprintf("L'encodeur a raté %.1f %% des images : passe sur l'encodeur NVENC de ta carte graphique ou un préréglage plus rapide.", r.EncodePct), levelFor(r.EncodePct, 5)
+	case r.DroppedPct >= 1:
+		return fmt.Sprintf("%s %% d'images perdues à cause de la connexion : baisse le débit vidéo dans OBS (Paramètres › Sortie) ou passe en câble.", text.Dec(r.DroppedPct)), levelFor(r.DroppedPct, 5)
+	case r.RenderPct >= 1:
+		return fmt.Sprintf("OBS a raté %s %% des images au rendu : la carte graphique sature. Limite les FPS du jeu (par exemple à 60) pour lui laisser de la marge.", text.Dec(r.RenderPct)), levelFor(r.RenderPct, 5)
+	case r.EncodePct >= 1:
+		return fmt.Sprintf("L'encodeur a raté %s %% des images : passe sur l'encodeur NVENC de ta carte graphique ou un préréglage plus rapide.", text.Dec(r.EncodePct)), levelFor(r.EncodePct, 5)
+	// Une ou deux mauvaises minutes, presque rien sur tout le live : le dire sans alarmer.
+	case had("network"):
+		return fmt.Sprintf("Courte coupure de connexion pendant le live, %s %% d'images perdues en tout. Si ça revient, passe en câble.", text.Dec(r.DroppedPct)), "warning"
+	case had("render"):
+		return "La carte graphique a saturé un court moment. Limite les FPS du jeu (par exemple à 60) pour laisser de la marge à OBS.", "warning"
+	case had("encode"):
+		return "L'encodeur a saturé un court moment. Si ça revient, choisis un préréglage plus rapide dans OBS.", "warning"
 	case r.CPUMax >= 90 || had("cpu"):
 		return "Le processeur a touché 90 % : ferme les programmes gourmands avant le prochain live.", "warning"
 	}

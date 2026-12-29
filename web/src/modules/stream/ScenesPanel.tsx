@@ -1,15 +1,19 @@
 // Les scènes d'OBS sans ouvrir OBS : un clic pour changer ce que voient les spectateurs,
 // l'image de la scène à arranger à la souris, l'écran à montrer et le son.
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { Card } from '../../components/ui'
 import { useAction } from '../../components/useAction'
 import { isLive, launchObs, obsSource, send, sendObs, useObs } from '../../core/api'
-import type { ObsChoice, ObsScene, ObsSound, ObsState } from '../../core/types'
+import type { ObsChoice, ObsItem, ObsScene, ObsSound, ObsState } from '../../core/types'
+import { ChallengeStudio } from './ChallengeStudio'
 import { AddItem, SceneItems } from './SceneItems'
 import { IconCross, IconMic, IconSpeaker } from './sceneIcons'
-import { templates } from './scenes'
+import { sideMode, templates, type SideMode } from './scenes'
+import { FavoriteStar } from './LivePlan'
 import { setMini, useMini, watchStage } from './mini'
 import { SceneStage } from './SceneStage'
+import { moveTo } from './sceneOrder'
+import { useSceneDrag } from './useSceneDrag'
 import { useObsVideo } from './useObsVideo'
 import { useShot } from './useShots'
 
@@ -31,38 +35,69 @@ export function ScenesPanel() {
 function Scenes({ obs, reload }: { obs: ObsState; reload: () => void }) {
   const [editing, setEditing] = useState('')
   const [item, setItem] = useState<number | null>(null)
+  const [modes, setModes] = useState<Record<string, SideMode>>({}) // choix « Couper / Étirer », par source
   const [adding, setAdding] = useState(false)
   const [missing, setMissing] = useState<string[]>([])
   const show = useAction(reload)
   const place = useAction(reload)
   const del = useAction()
+  const star = useAction(reload)
+  // L'ordre qu'on vient de choisir s'affiche tout de suite, le temps que Hune l'enregistre.
+  const sort = useAction(reload)
+  const names = obs.scenes.map((s) => s.name)
+  const [sorted, setSorted] = useState<{ names: string[]; from: string } | null>(null)
+  const order = sorted && sorted.from === names.join('\n') ? sorted.names : names
+  const arrange = (next: string[]) => {
+    setSorted({ names: next, from: names.join('\n') })
+    void sort.run(() => sendObs('PUT', '/order', { scenes: next })).then((ok) => { if (!ok) setSorted(null) })
+  }
+  const { listRef, drag, startDrag } = useSceneDrag(order, arrange)
+  const strip = (drag?.live ?? order).flatMap((n) => obs.scenes.find((s) => s.name === n) ?? [])
+  const nudge = (e: KeyboardEvent<HTMLButtonElement>, name: string) => {
+    const at = order.indexOf(name)
+    const to = { ArrowLeft: at - 1, ArrowUp: at - 1, ArrowRight: at + 1, ArrowDown: at + 1, Home: 0, End: order.length - 1 }[e.key]
+    if (to === undefined) return
+    e.preventDefault()
+    if (to >= 0 && to < order.length && to !== at) {
+      const grip = e.currentTarget
+      arrange(moveTo(order, name, to))
+      requestAnimationFrame(() => grip.focus()) // déplacée dans la page, elle perdrait le clavier
+    }
+  }
   // Sans choix, on travaille sur la scène affichée.
   const scene = obs.scenes.find((s) => s.name === editing) ?? obs.scenes.find((s) => s.name === obs.current) ?? obs.scenes[0]
   // La caméra virtuelle montre la scène affichée : pour une autre, les images prises une à une suffisent.
   const live = scene?.name === obs.current
   const video = useObsVideo(obs.video && live, obs.streaming)
+  const side = (i: ObsItem) => modes[i.name] ?? sideMode(i)
   const edit = (name: string) => { setEditing(name); setItem(null) }
   const removeScene = (name: string) => del.run(async () => {
     await sendObs('DELETE', `/scenes?scene=${encodeURIComponent(name)}`)
     if (scene?.name === name) edit('')
     reload()
   })
+  const canvas = { ratio: obs.width / obs.height || 16 / 9, height: obs.height || 1080 }
+  const chosen = scene?.items.find((i) => i.id === item)
   const fresh = obs.scenes.every((s) => s.items.length === 0) // OBS tout neuf
 
   return (
     <>
-      <p className="scenes-help">Clique sur une scène pour la montrer à tes spectateurs. « Modifier » la prépare sans l’afficher.</p>
+      <p className="scenes-help">Clique sur une scène pour la montrer à tes spectateurs. « Modifier » la prépare sans l’afficher. L’étoile la garde en favorite, pour préparer ton prochain live en une phrase.{obs.scenes.length > 1 && <> Glisse une scène pour la ranger où tu veux. L’ordre change dans Hune, pas dans la fenêtre d’OBS.</>}</p>
       {fresh && <StarterPack onDone={(missing) => { setMissing(missing); reload() }} />}
       {missing.length > 0 && <p className="notice small">Tes scènes sont prêtes, mais il manque quelque chose. {missing.join(' · ')} <button type="button" className="linkbtn" onClick={() => setMissing([])}>OK</button></p>}
-      <ul className="scene-strip">
-        {obs.scenes.map((s) => (
+      <ul className="scene-strip" ref={listRef}>
+        {strip.map((s) => (
           <SceneTile key={s.name} scene={s} current={s.name === obs.current} streaming={obs.streaming} editing={s.name === scene?.name} ratio={obs.width / obs.height || 16 / 9} busy={show.busy}
             onShow={() => { edit(s.name); if (s.name !== obs.current) show.run(() => sendObs('POST', '/switch', { scene: s.name })) }} onEdit={() => edit(s.name)}
+            star={<FavoriteStar name={s.name} on={obs.favorites.includes(s.name)} busy={star.busy} onToggle={() => void star.run(() => sendObs('PUT', '/favorite', { scene: s.name, on: !obs.favorites.includes(s.name) }))} />}
+            dragged={drag?.name === s.name} onGrab={obs.scenes.length > 1 ? (e) => startDrag(e, s.name) : undefined} onNudge={(e) => nudge(e, s.name)}
             locked={whyKept(s, obs)} removing={del.busy} onRemove={() => removeScene(s.name)} />
         ))}
         <li><button type="button" className="scene-new" aria-expanded={adding} onClick={() => setAdding((a) => !a)}>{adding ? 'Annuler' : '+ Nouvelle scène'}</button></li>
       </ul>
       {show.msg && !show.msg.ok && <p className="accent-text-warn small">{show.msg.text}</p>}
+      {sort.msg && !sort.msg.ok && <p className="accent-text-warn small">{sort.msg.text}</p>}
+      {star.msg && !star.msg.ok && <p className="accent-text-warn small">{star.msg.text}</p>}
       {del.msg && !del.msg.ok && <p className="accent-text-warn small">{del.msg.text}</p>}
       {adding && <NewScene onDone={(name) => { setAdding(false); edit(name); reload() }} />}
 
@@ -71,11 +106,11 @@ function Scenes({ obs, reload }: { obs: ObsState; reload: () => void }) {
           <SceneHead key={scene.name} scene={scene} obs={obs} onRenamed={(n) => { edit(n); reload() }} removing={del.busy} onRemove={() => removeScene(scene.name)} />
           <div className="scene-grid">
             <div>
-              <div ref={watchStage}><SceneStage streaming={obs.streaming} video={live ? video : null} scene={scene} ratio={obs.width / obs.height || 16 / 9} selected={item} onSelect={setItem}
-                onPlace={(id, rect) => place.run(() => sendObs('PUT', '/items', { scene: scene.name, id, rect })).then(() => new Promise((r) => setTimeout(r, 250)))} /></div>
+              <div ref={watchStage}><SceneStage streaming={obs.streaming} video={live ? video : null} scene={scene} ratio={obs.width / obs.height || 16 / 9} selected={item} onSelect={setItem} side={side}
+                onPlace={(id, at) => place.run(() => sendObs('PUT', '/items', { scene: scene.name, id, ...at })).then(() => new Promise((r) => setTimeout(r, 250)))} /></div>
               {place.msg && !place.msg.ok
                 ? <p className="accent-text-warn small">{place.msg.text}</p>
-                : <p className="muted small stage-tip">Glisse un élément pour le déplacer, tire un coin pour l’agrandir.{isLive && <> <button type="button" className="linkbtn" title="Ouvre une fenêtre d’OBS avec cette scène" onClick={() => place.run(() => sendObs('POST', '/projector', { scene: scene.name }))}>Ouvrir l’aperçu en grand</button></>}{video.on && <> · <button type="button" className="linkbtn" onClick={video.turnOff}>Couper la vidéo fluide</button></>}</p>}
+                : <p className="muted small stage-tip">Glisse un élément pour le déplacer. Tire un coin pour l’agrandir, ou un côté pour changer seulement sa largeur ou sa hauteur.{isLive && <> <button type="button" className="linkbtn" title="Ouvre une fenêtre d’OBS avec cette scène" onClick={() => place.run(() => sendObs('POST', '/projector', { scene: scene.name }))}>Ouvrir l’aperçu en grand</button></>}{video.on && <> · <button type="button" className="linkbtn" onClick={video.turnOff}>Couper la vidéo fluide</button></>}</p>}
               {video.offered && (
                 <div className="video-offer">
                   <button type="button" className="button button-primary button-sm" onClick={video.turnOn}>Passer en vidéo fluide</button>
@@ -83,9 +118,10 @@ function Scenes({ obs, reload }: { obs: ObsState; reload: () => void }) {
                 </div>
               )}
               {video.error && <p className="accent-text-warn small">{video.error}</p>}
+              {chosen?.kind === 'challenge' && <ChallengeStudio item={chosen} canvas={canvas} onPlace={(c) => sendObs('PUT', '/items', { scene: scene.name, id: chosen.id, ...c }).then(reload)} />}
               <AddItem scene={scene.name} kinds={obs.kinds} onAdded={(id) => { setItem(id); reload() }} />
             </div>
-            <SceneItems scene={scene} selected={item} onSelect={setItem} onChange={reload} />
+            <SceneItems scene={scene} cuts={obs.cuts} canvas={canvas} streaming={obs.streaming} side={side} onSide={(name, m) => setModes((all) => ({ ...all, [name]: m }))} selected={item} onSelect={setItem} onChange={reload} />
           </div>
         </section>
       )}
@@ -118,25 +154,29 @@ function whyKept(scene: ObsScene, obs: ObsState) {
   return ''
 }
 
-function SceneTile({ scene, current, streaming, editing, ratio, busy, onShow, onEdit, locked, removing, onRemove }: {
+function SceneTile({ scene, current, streaming, editing, ratio, busy, onShow, onEdit, star, dragged, onGrab, onNudge, locked, removing, onRemove }: {
   scene: ObsScene; current: boolean; streaming: boolean; editing: boolean; ratio: number; busy: boolean; onShow: () => void; onEdit: () => void
-  locked: string; removing: boolean; onRemove: () => void
+  star: ReactNode; dragged: boolean; /** absent : une seule scène, rien à ranger */ onGrab?: (e: PointerEvent<HTMLElement>) => void; onNudge: (e: KeyboardEvent<HTMLButtonElement>) => void; locked: string; removing: boolean; onRemove: () => void
 }) {
   const [asking, setAsking] = useState(false)
   const image = useShot(scene.name, 320, current && !streaming ? 1_000 : current ? 3_000 : 15_000, scene)
   return (
-    <li className={`scene-tile${current ? ' is-current' : ''}${editing ? ' is-editing' : ''}`}>
+    <li className={`scene-tile${current ? ' is-current' : ''}${editing ? ' is-editing' : ''}${dragged ? ' is-dragged' : ''}`} onPointerDown={onGrab}>
       <button type="button" className="scene-shot" style={{ aspectRatio: ratio }} aria-pressed={current} aria-label={`Montrer ${scene.name}`} disabled={busy} onClick={onShow}>
         {image && <img src={image} alt="" draggable={false} />}
         {current && <span className="scene-badge">{streaming && <span className="status-dot" aria-hidden />}{streaming ? 'en direct' : 'affichée'}</span>}
       </button>
+      {!asking && star}
       {asking ? (
         <div className="scene-ask" style={{ aspectRatio: ratio }}>
           <span>Supprimer cette scène ?</span>
           <div><button type="button" className="button button-sm is-armed" autoFocus disabled={removing} onClick={onRemove}>Supprimer</button><button type="button" className="button button-sm" onClick={() => setAsking(false)}>Non</button></div>
         </div>
       ) : <button type="button" className="scene-cross" disabled={!!locked} title={locked || 'Supprimer la scène'} aria-label={`Supprimer la scène ${scene.name}`} onClick={() => setAsking(true)}><IconCross /></button>}
-      <div className="scene-tile-foot"><b title={scene.name}>{scene.name}</b><button type="button" className="linkbtn small muted" onClick={onEdit}>Modifier</button></div>
+      <div className="scene-tile-foot">
+        {onGrab && <button type="button" className="scene-grip" aria-label={`Déplacer la scène ${scene.name}`} title="Glisse pour ranger, ou utilise les flèches du clavier" onKeyDown={onNudge}><svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor" aria-hidden><path d="M2 2h2v2H2zM6 2h2v2H6zM2 7h2v2H2zM6 7h2v2H6zM2 12h2v2H2zM6 12h2v2H6z" /></svg></button>}
+        <b title={scene.name}>{scene.name}</b><button type="button" className="linkbtn small muted" onClick={onEdit}>Modifier</button>
+      </div>
     </li>
   )
 }

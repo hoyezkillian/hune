@@ -5,32 +5,75 @@
 // Règles à garder :
 //  - ce qui ferme, supprime, redémarre ou passe en direct porte un `confirm` ;
 //  - dans le doute (négation, « sauf », question « comment… »), on ne propose pas d'agir.
-import type { BackupJob, Game, LiveOverview, Mode, ModeChoices, ModeItem, ModeProgram, ModesOverview, ObsState, PanelNow, TidyOverview, TidyRequest } from '../../core/types'
+import type { BackupJob, Game, Goal, LiveOverview, Mode, ModeChoices, ModeItem, ModeProgram, ModesOverview, ObsState, PanelNow, Reminders, TidyOverview, TidyRequest, TwitchOverview } from '../../core/types'
+import type { Language } from '../../i18n'
 import { isBrowser, modeInfo, parseSite } from '../modes/modes'
 import { buildRequest, count, requestSize, stashTabs } from '../tidy/tidy'
 import { videoLinkIn } from '../tools/link'
 import { isStore } from '../../core/edition'
 import type { IconName } from './commands'
 import type { Route } from '../../App'
-import { filler, tokenize, typos } from './match'
+import { readLive, type LiveDetails } from './liveDetails'
+import { filler, tokenize } from './match'
+import { dictatedDeed, namesApps, newsAsk, plainDeed, type Deed } from './deeds'
+import { looksAsk, type Look, type LookChange } from './looks'
+import { any, forbids, has, level, list, named, noMore, same, sceneIn, sites, tooMuch, words } from './words'
+import { readEvening, type Step } from './evening'
+import { readTuto, readWeb, type Browser } from './web'
 
 export type Job =
   | { kind: 'show'; route: Exclude<Route, 'landing'>; anchors: string[]; press?: string; link?: string }
   | { kind: 'mode'; mode: Mode }
   | { kind: 'apps'; open: ModeItem[]; close: ModeProgram[] }
-  | { kind: 'prepare-live'; launchObs: boolean; close: ModeProgram[] }
+  | LiveJob
+  | { kind: 'chain'; asks: Ask[]; /** Morceaux de la phrase laissés de côté */ missed: string[] }
+  | { kind: 'favorite'; name: string; on: boolean }
   | { kind: 'obs-launch' } | { kind: 'obs-quit' }
   | { kind: 'live-start' } | { kind: 'live-stop' }
   | { kind: 'scene'; name: string }
   | { kind: 'sound'; name: string; muted: boolean }
   | { kind: 'volume'; id: string; name: string; volume?: number; muted: boolean }
   | { kind: 'panel'; open: boolean }
-  | { kind: 'title'; title: string }
   | { kind: 'idea'; title: string }
   | { kind: 'tidy'; request: TidyRequest } | { kind: 'tidy-back'; id: string }
-  | { kind: 'empty-bin' } | { kind: 'open-bin' } | { kind: 'restart' }
+  | { kind: 'empty-bin' } | { kind: 'open-bin' } | { kind: 'restart' } | { kind: 'shutdown' }
+  | { kind: 'windows-settings'; page: 'update' | 'printers' } | { kind: 'check-update' } | { kind: 'temperature' }
   | { kind: 'backup'; id: string; name: string }
   | { kind: 'game'; appId: number; name: string }
+  /** L'allure de Hune (looks.ts) ; `done` : la phrase du bilan */
+  | { kind: 'look'; change: LookChange; done: string } | { kind: 'look-undo'; group?: number } | { kind: 'language'; to: Language }
+  /** Une recherche sur Internet (web.ts) */
+  | { kind: 'web'; url: string; name: string; query: string; browser?: Browser }
+  /** Chercher de quoi réussir dans un jeu ; `write` : l'IA écrit le tuto (web.ts) */
+  | { kind: 'tuto'; appId: number; game: string; question: string; write: boolean }
+  | EveningJob
+  /** Tout le reste (deeds.ts) */
+  | { kind: 'deed'; deed: Deed }
+
+/** Le planning d'un soir (evening.ts) ; la carte rend `steps` corrigées. */
+export interface EveningJob { kind: 'evening'; date: string; /** Le soir en question, à minuit */ day: Date; steps: Step[]; /** Un rappel à chaque étape */ remind?: boolean }
+
+/** Un live à préparer. La carte (stream/LivePlan.tsx) montre `details`, à corriger, et rend `plan`. */
+export interface LiveJob {
+  kind: 'prepare-live'
+  /** Seulement le titre, la catégorie ou la description : ni OBS à ouvrir, ni programmes à fermer */
+  only: boolean
+  launchObs: boolean
+  close: ModeProgram[]
+  details: LiveDetails
+  plan?: LivePlan
+}
+
+/** Ce que la personne a accepté. Vide : inchangé. */
+export interface LivePlan {
+  title: string
+  category: { id: string; name: string } | null
+  description: string
+  /** Scène montrée en premier */
+  scene: string
+  /** Scènes toutes faites à ajouter (identifiants de `templates`) */
+  create: string[]
+}
 
 export interface Confirm {
   /** Ce qui va se passer, une ligne par étape */
@@ -67,12 +110,20 @@ export interface AskContext {
   /** Le panneau par-dessus le jeu existe ici (Windows) */
   panel: boolean
   tidy: TidyOverview | null
+  twitch?: TwitchOverview | null
+  goals?: Goal[]
+  reminders?: Reminders | null
+  /** Couleurs, menu et vue d'ensemble en ce moment */
+  look?: Look
+  /** L'IA réglée dans Hune ; `to` : chez qui partent les textes, null si elle tourne sur ce PC */
+  ai?: { ready: boolean; to: string | null }
+  /** L'heure qu'il est, pour les essais */
+  today?: Date
 }
 
 /** note : pourquoi rien n'est proposé, quand Hune a compris la demande */
 export interface Understood { asks: Ask[]; note?: string }
 
-const words = (s: string) => new Set(tokenize(s))
 const OPEN = words('ouvre ouvrir ouvres lance lancer lances demarre demarrer allume allumer')
 const CLOSE = words('ferme fermer fermes quitte quitter vire virer')
 const STOP = words('arrete arreter stoppe stopper stop coupe couper termine terminer finis finir')
@@ -84,30 +135,6 @@ const SHOW = words('passe passer mets mettre affiche afficher montre montrer bas
 const CHANGE = words('change changer mets mettre modifie modifier renomme renommer passe')
 const PC = words('pc ordi ordinateur windows machine')
 const SLOW = words('rame ramer lent lente lenteur lentement ralentit ralenti lag lague laguer freeze freezer saccade')
-
-/** Le mot tapé, à une faute près s'il est assez long. */
-const same = (typed: string, word: string) => typed === word || (typed.length >= 5 && word.length >= 5 && typos(typed, word) <= 1)
-const has = (tokens: string[], set: Set<string>) => tokens.some((t) => set.has(t) || [...set].some((w) => same(t, w)))
-const any = (tokens: string[], ...list: string[]) => has(tokens, new Set(list))
-
-/** Celui dont le nom contient tous les mots tapés. Le nom exact d'abord, puis le plus court. */
-export function named<T>(typed: string[], items: T[], nameOf: (item: T) => string): T | null {
-  if (!typed.length) return null
-  let best: { item: T; score: number } | null = null
-  for (const item of items) {
-    const name = tokenize(nameOf(item))
-    let score = -name.length / 100
-    for (const t of typed) {
-      const s = Math.max(...name.map((w) => (w === t ? 3 : w.startsWith(t) && t.length >= 3 ? 2 : same(t, w) ? 1 : 0)), 0)
-      if (!s) { score = -1; break }
-      score += s
-    }
-    if (score > 0 && (!best || score > best.score)) best = { item, score }
-  }
-  return best?.item ?? null
-}
-
-const list = (names: string[]) => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}`)
 
 const closeList = (programs: ModeProgram[]) => programs.map((program) => ({ program, checked: true }))
 const browserWarning = (programs: ModeProgram[]) => {
@@ -133,17 +160,47 @@ function modeAsk(m: Mode): Ask {
   }
 }
 
-function prepareLive({ live, obs, modes, choices }: AskContext): Ask {
+const sceneNames = ({ obs }: AskContext) => [...(obs?.scenes ?? []).map((s) => s.name), ...(obs?.favorites ?? [])]
+
+/** Une préparation demandée en une phrase, ou null si la phrase ne parle pas de ça. */
+export function livePlan(raw: string, ctx: AskContext): Understood | null {
+  const request = readLive(raw)
+  if (!request) return null
+  const { prepare, change } = request
+  const details = asTitle(request.details)
+  const { title, description, category, favorites, suggest } = details
+  const scene = details.scene && sceneIn(details.scene, sceneNames(ctx))
+  // « change le titre en X », « mets la scène Pause » : des demandes plus simples, avec leurs propres règles.
+  if (!prepare && (!change || !(request.details.description || category || (title && !/(titre|title).*(\s(en|pour|par|to)\s|[:=«"“])/i.test(raw))))) return null
+  if (prepare && ctx.obs?.streaming) return { asks: [], note: 'Tu es déjà en live. Demande-moi plutôt de changer le titre ou la scène.' }
+  return { asks: [prepareLive(ctx, {
+    title, description, category, favorites, suggest, ...(details.scene && { scene: scene || details.scene }), ...(prepare && !title && !category && { hint: request.rest }),
+  }, !prepare)] }
+}
+
+/** « La description » de mon live, sans titre : sur Twitch, c'est le titre qui décrit un live. */
+const asTitle = ({ description, ...details }: LiveDetails, title = details.title): LiveDetails =>
+  title || !description ? { ...details, description } : { ...details, title: description.slice(0, 140) }
+
+/** « titre : X », « commence sur Pause », pendant que la carte attend un oui : complète la même préparation. */
+export function moreLive(raw: string, job: LiveJob, ctx: AskContext): Ask | null {
+  const request = readLive(raw, true)
+  if (!request || !Object.keys(request.details).length) return null
+  const { scene, description, ...rest } = asTitle(request.details, request.details.title ?? job.details.title)
+  return prepareLive(ctx, { ...job.details, ...rest, ...(description && { description }), ...(scene && { scene: sceneIn(scene, sceneNames(ctx)) || scene }) }, job.only)
+}
+
+function prepareLive({ live, obs, modes, choices }: AskContext, details: LiveDetails = {}, only = false): Ask {
   // Sans le module Modes (ailleurs que sous Windows), rien ne peut être fermé en douceur.
-  const heavy = modes?.available ? (live?.heavy ?? []) : []
-  const launchObs = !obs?.connected && !obs?.running
+  const heavy = modes?.available && !only ? (live?.heavy ?? []) : []
+  const launchObs = !only && !obs?.connected && !obs?.running
   const close = heavy.map((h) => ({ program: heavyProgram(h.name, choices), checked: h.checked }))
   return {
-    id: 'ask-prepare-live', title: 'Préparer ton live', sub: launchObs ? 'Ouvre OBS et fait de la place sur ton PC' : 'Fait de la place, puis t’emmène au bouton « Lancer »',
-    icon: 'twitch', job: { kind: 'prepare-live', launchObs, close: close.filter((c) => c.checked).map((c) => c.program) },
+    id: 'ask-prepare-live', title: only ? 'Changer les infos de ton live' : 'Préparer ton live', sub: only ? 'Titre et catégorie' : launchObs ? 'Ouvre OBS et fait de la place sur ton PC' : 'Fait de la place, puis t’emmène au bouton « Lancer »',
+    icon: 'twitch', job: { kind: 'prepare-live', only, launchObs, close: close.filter((c) => c.checked).map((c) => c.program), details },
     confirm: {
-      steps: [...(launchObs ? ['Ouvrir OBS, caché près de l’horloge'] : []), ...(close.length ? ['Fermer les programmes gourmands cochés'] : []), 'T’amener au Mode Live. Tu passes en direct quand tu veux.'],
-      close, warning: close.length ? 'Un programme avec un travail non enregistré te demandera quoi faire.' : undefined, button: 'Préparer',
+      steps: only ? [] : [...(launchObs ? ['OBS s’ouvre, caché près de l’horloge.'] : []), 'Tu ne passes pas en direct : tu lances ton live quand tu veux.'],
+      close, warning: close.length ? 'Un programme avec un travail non enregistré te demandera quoi faire.' : undefined, button: only ? 'Enregistrer' : 'Tout préparer',
     },
   }
 }
@@ -154,10 +211,8 @@ function liveAsks(t: string[], raw: string, ctx: AskContext): Ask[] {
   const title = /\btitre\b.*?(?:\s(?:en|pour|par)\s+|\s*[:=]\s*|\s*[«"“]\s*)(.+)$/i.exec(raw)?.[1].replace(/^[«"“\s]+|[»"”\s]+$/g, '')
   if (title && has(t, CHANGE)) {
     if (live?.twitch.connected) {
-      out.push({
-        id: 'ask-title', title: 'Changer le titre de ton live', sub: `« ${title.slice(0, 140)} »`, icon: 'twitch', job: { kind: 'title', title: title.slice(0, 140) }, replaces: ['live-title'],
-        confirm: { steps: [`Nouveau titre : « ${title.slice(0, 140)} »`, 'Il s’affiche tout de suite sur Twitch.'], close: [], button: 'Changer le titre' },
-      })
+      // La même carte qu'une préparation : la catégorie s'y devine d'après le titre.
+      out.push({ ...prepareLive(ctx, { title: title.slice(0, 140) }, true), id: 'ask-title', title: 'Changer le titre de ton live', sub: `« ${title.slice(0, 140)} »`, replaces: ['live-title'] })
     }
     return out
   }
@@ -165,6 +220,14 @@ function liveAsks(t: string[], raw: string, ctx: AskContext): Ask[] {
   const idea = /\bid[ée]es?\b(?:\s+(?:de|pour)\s+(?:un\s+|mon\s+)?(?:stream|live))?\s*[:,]?\s+(.+)$/i.exec(raw)?.[1].trim()
   if (idea && any(t, 'note', 'noter', 'ajoute', 'ajouter', 'garde', 'retiens') && !/^(de|pour|un|une) (stream|live)$/i.test(idea)) {
     return [{ id: 'ask-idea', title: 'Noter cette idée de stream', sub: `« ${idea} »`, icon: 'twitch', job: { kind: 'idea', title: idea }, replaces: ['ideas'] }]
+  }
+
+  // « ajoute la scène Pause à mes favorites »
+  const star = t.some((w) => /^(favori\w*|favou?rites?|etoile)$/.test(w))
+  if (star && any(t, 'ajoute', 'ajouter', 'mets', 'garde', 'marque', 'retire', 'retirer', 'enleve', 'enlever', 'supprime', 'add', 'remove')) {
+    const name = sceneIn(raw, sceneNames(ctx))
+    const on = !any(t, 'retire', 'retirer', 'enleve', 'enlever', 'supprime', 'remove')
+    return name ? [{ id: 'ask-favorite', title: on ? `Ajouter « ${name} » à tes scènes favorites` : `Retirer « ${name} » de tes scènes favorites`, sub: 'Proposées en premier quand tu prépares un live', icon: 'twitch', job: { kind: 'favorite', name, on } }] : []
   }
 
   const onLive = t.some((w) => ['live', 'lives', 'stream', 'streams', 'direct'].includes(w))
@@ -219,14 +282,40 @@ function liveAsks(t: string[], raw: string, ctx: AskContext): Ask[] {
     return out
   }
   if ((t.includes('scene') || has(t, SHOW)) && !t.includes('mode') && !t.includes('theme')) {
-    // Le nom entier d'une scène doit être dans la phrase ; le plus précis gagne.
+    // Le nom entier d'une scène doit être dans la phrase ; le plus précis gagne. Le verbe n'est
+    // pas un nom : « mot de passe » ne montre pas la scène « Pause ».
     const scene = obs.scenes
       .map((s) => ({ name: s.name, key: tokenize(s.name).filter((w) => !filler.has(w)) }))
-      .filter((s) => s.key.length > 0 && s.key.every((w) => t.some((x) => same(x, w))))
+      .filter((s) => s.key.length > 0 && s.key.every((w) => t.some((x) => x === w || (!SHOW.has(x) && same(x, w)))))
       .sort((a, b) => b.key.length - a.key.length)[0]
     if (scene && scene.name !== obs.current) {
       out.push({ id: 'ask-scene', title: `Afficher la scène « ${scene.name} »`, sub: 'Dans OBS, tout de suite', icon: 'twitch', job: { kind: 'scene', name: scene.name }, replaces: ['obs-scenes'] })
     }
+  }
+  return out
+}
+
+const OFF = words('eteins eteindre eteint etein')
+const HEAT = words('temperature temperatures chauffe chauffent chauffer surchauffe surchauffer')
+const UPDATE = /\b(?:mises? a jour|mets? a jour|mettre a jour|maj|updates?|nouvelle version)\b/
+
+/** « mise à jour », « température », « imprimante » : on regarde ou on ouvre, rien ne change. Marche aussi en question. */
+function checkAsks(t: string[], ctx: AskContext): Ask[] {
+  const out: Ask[] = []
+  // Un mot de plus (« la température dehors », « mets à jour Chrome ») : ce n'est pas pour Hune.
+  const only = (rest: string[], ...known: Set<string>[]) => rest.every((w) => filler.has(w) || PC.has(w) || known.some((s) => s.has(w)))
+  const phrase = t.join(' ')
+  if (UPDATE.test(phrase) && !any(t, 'jamais', 'pas') && only(phrase.replace(UPDATE, ' ').split(' ').filter(Boolean), OPEN, words('verifie verifier cherche chercher regarde regarder installe installer logiciel version jour'))) {
+    const hune: Ask = { id: 'ask-update', title: 'Vérifier si Hune est à jour', sub: 'Hune regarde s’il existe une nouvelle version', icon: 'gear', job: { kind: 'check-update' } }
+    const win: Ask = { id: 'ask-windows-update', title: 'Ouvrir les mises à jour de Windows', sub: 'Dans les paramètres de Windows', icon: 'gear', job: { kind: 'windows-settings', page: 'update' } }
+    const aboutPc = has(t, PC)
+    out.push(...(ctx.panel ? (aboutPc ? [win] : t.includes('hune') ? [hune] : [hune, win]) : aboutPc ? [] : [hune]))
+  }
+  if (t.some((w) => HEAT.has(w)) && only(t, HEAT, SHOW, words('voir donne trop beaucoup carte graphique gpu processeur cpu combien fort'))) {
+    out.push({ id: 'ask-temperature', title: 'Voir la température de ton PC', sub: 'Carte graphique et processeur, si ton PC les donne', icon: 'server', job: { kind: 'temperature' } })
+  }
+  if (ctx.panel && any(t, 'imprimante', 'imprimantes') && !t.includes('3d')) {
+    out.push({ id: 'ask-printers', title: 'Ouvrir tes imprimantes', sub: 'Pour en ajouter une, ou voir ce qui bloque', icon: 'gear', job: { kind: 'windows-settings', page: 'printers' } })
   }
   return out
 }
@@ -241,6 +330,7 @@ function pcAsks(t: string[], ctx: AskContext, question: boolean): Ask[] {
   if (!bin && (any(t, 'nettoie', 'nettoyer', 'nettoyage', 'menage') || (any(t, 'libere', 'liberer', 'fais', 'faire', 'gagner') && any(t, 'place', 'espace')))) {
     out.push({ id: 'ask-clean', title: 'Chercher ce qui prend de la place', sub: 'Rien n’est supprimé : tu choisis après', icon: 'broom', job: { kind: 'show', route: 'care', anchors: ['clean'], press: 'clean' }, replaces: ['clean'] })
   }
+  out.push(...checkAsks(t, ctx))
   if (question) return out
   if (bin && any(t, 'vide', 'vider', 'supprime', 'supprimer', 'efface', 'effacer')) {
     out.push({
@@ -254,6 +344,13 @@ function pcAsks(t: string[], ctx: AskContext, question: boolean): Ask[] {
     out.push({
       id: 'ask-restart', title: 'Redémarrer ton PC', sub: 'Enregistre ton travail avant', icon: 'broom', job: { kind: 'restart' },
       confirm: { steps: ['Ton PC redémarre tout de suite et ferme tout ce qui est ouvert.'], close: [], warning: ctx.obs?.streaming ? 'Tu es en live : il sera coupé.' : undefined, button: 'Redémarrer', danger: true },
+    })
+  }
+  // « éteins le PC » et rien d'autre : « dans 1 h », « quand j'ai fini » ou « l'écran du PC » ne l'éteignent pas maintenant.
+  if (ctx.panel && t.some((w) => PC.has(w)) && t.every((w) => PC.has(w) || OFF.has(w) || CLOSE.has(w) || STOP.has(w) || ['le', 'mon', 'l', 'ce', 'stp', 'svp', 'maintenant', 'tu', 'peux', 'hune'].includes(w)) && t.some((w) => OFF.has(w) || CLOSE.has(w) || ['arrete', 'arreter'].includes(w))) {
+    out.push({
+      id: 'ask-shutdown', title: 'Éteindre ton PC', sub: 'Enregistre ton travail avant', icon: 'broom', job: { kind: 'shutdown' },
+      confirm: { steps: ['Ton PC s’éteint tout de suite et ferme tout ce qui est ouvert.'], close: [], warning: ctx.obs?.streaming ? 'Tu es en live : il sera coupé.' : undefined, button: 'Éteindre', danger: true },
     })
   }
   if (any(t, 'sauvegarde', 'sauvegarder')) {
@@ -278,13 +375,6 @@ function modeAsks(t: string[], ctx: AskContext): Ask[] {
 export const wantsSound = (raw: string) => {
   const t = tokenize(raw)
   return [DOWN, UP, MUTE, UNMUTE].some((set) => has(t, set)) || any(t, 'son', 'volume', 'fort') || level(raw) !== null
-}
-
-/** « à 30 », « 30 % » */
-function level(raw: string): number | null {
-  const m = /(?:^|\s)[àa]\s+(\d{1,3})(?=\s*%|\s|$)|(\d{1,3})\s*%/i.exec(raw)
-  const n = m ? Number(m[1] ?? m[2]) : NaN
-  return n <= 100 ? n : null
 }
 
 const PLAYERS = ['spotify', 'deezer', 'music', 'musique', 'tidal', 'vlc', 'foobar2000']
@@ -399,14 +489,8 @@ function toolAsks(t: string[]): Ask[] {
   return []
 }
 
-// Sites que l'on ouvre par leur nom, quand aucune appli ne porte ce nom.
-const sites: Record<string, string> = {
-  youtube: 'youtube.com', netflix: 'netflix.com', twitch: 'twitch.tv', tiktok: 'tiktok.com', gmail: 'mail.google.com', google: 'google.com', instagram: 'instagram.com',
-  facebook: 'facebook.com', twitter: 'x.com', reddit: 'reddit.com', wikipedia: 'fr.wikipedia.org', amazon: 'amazon.fr', github: 'github.com', chatgpt: 'chatgpt.com', deezer: 'deezer.com', whatsapp: 'web.whatsapp.com',
-}
-
 /** La phrase parle-t-elle d'ouvrir ou de fermer ? Si oui, il faut la liste des applis de Windows. */
-export const wantsApps = (raw: string) => { const t = tokenize(raw); return has(t, OPEN) || has(t, CLOSE) || any(t, 'joue', 'jouer') }
+export const wantsApps = (raw: string) => { const t = tokenize(raw); return namesApps(raw) || has(t, OPEN) || has(t, CLOSE) || any(t, 'joue', 'jouer') }
 
 function appAsks(raw: string, ctx: AskContext): Understood {
   const all = tokenize(raw)
@@ -452,21 +536,34 @@ function appAsks(raw: string, ctx: AskContext): Understood {
   return { asks, note: !asks.length && closed.length ? `${list(closed)} ${closed.length > 1 ? 'ne sont pas ouverts' : 'n’est pas ouvert'} en ce moment.` : undefined }
 }
 
+/** Ce qui se prend mot pour mot, sur la phrase d'origine : recherche, tuto, planning de la soirée, note, titre… */
+export const asWritten = (raw: string, ctx: AskContext): Understood | null => readWeb(raw) ?? readTuto(raw, ctx) ?? readEvening(raw, ctx) ?? dictatedDeed(raw, ctx) ?? livePlan(raw, ctx)
+
+/** L'allure de Hune et tout ce que deeds.ts sait faire. Lu dans les deux langues, sur la phrase d'origine. */
+export const directly = (said: string, ctx: AskContext): Understood | null => {
+  const raw = tooMuch(noMore(said))
+  return newsAsk(said) ?? (forbids(raw) ? null : (ctx.look ? looksAsk(raw, ctx.look) : null) ?? plainDeed(raw, ctx))
+}
+
 /** Ce que Hune propose de faire pour cette phrase, le plus probable d'abord. */
 export function understand(raw: string, ctx: AskContext): Understood {
-  const text = raw.trim()
+  // « est-ce que tu peux… » est une demande, pas une question.
+  const text = raw.trim().replace(/^est[- ]ce que (?:tu|on) (?:peux|peut|pourrais|pourrait)\s+/i, '')
   const t = tokenize(text)
   if (!t.length) return { asks: [] }
   // Un lien contient n'importe quelles lettres : on le regarde avant les mots. « ouvre <lien> » reste une ouverture de site.
   const link = isStore ? null : videoLinkIn(text) // pas dans la version du Microsoft Store
   if (link && !has(tokenize(text.split(/https?:/i)[0]), OPEN)) return { asks: [toolAsk('video-link', 'Récupérer cette vidéo en MP4', 'Si c’est la tienne, ou si tu en as le droit', 'video-link', ['video-link'], { link })] }
+  // Avant les mots interdits : un titre a le droit de contenir « pas » ou « jamais ».
+  const planned = asWritten(text, ctx) ?? directly(text, ctx)
+  if (planned) return planned
   const question = ['comment', 'pourquoi', 'est', 'quand', 'quel', 'quels', 'quelle', 'quelles'].includes(t[0])
   const negated = t.includes('pas') || t.includes('jamais') || t.includes('plus') && t.some((w) => w === 'ne' || w === 'n')
   if (question || negated) return { asks: pcAsks(t, ctx, true) }
 
   // Un titre ou une idée peut contenir n'importe quel mot : on n'y cherche rien d'autre.
   const live = liveAsks(t, text, ctx)
-  if (live.some((a) => a.job.kind === 'title' || a.job.kind === 'idea') || (t.includes('titre') && has(t, CHANGE))) return { asks: live }
+  if (live.some((a) => a.id === 'ask-title' || a.job.kind === 'idea') || (t.includes('titre') && has(t, CHANGE))) return { asks: live }
   const panel = panelAsks(t, ctx)
   if (panel.length) return { asks: panel }
   // « coupe le son de Spotify » parle de Spotify, pas du son envoyé dans OBS.

@@ -15,6 +15,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -22,6 +23,8 @@ import (
 	"github.com/hoyezkillian/hune/agent/internal/alerts"
 	"github.com/hoyezkillian/hune/agent/internal/httpx"
 	"github.com/hoyezkillian/hune/agent/internal/i18n"
+	"github.com/hoyezkillian/hune/agent/internal/safefile"
+	"github.com/hoyezkillian/hune/agent/internal/text"
 )
 
 // Settings : live.json, lisible par toi seul. Mot de passe et webhooks ne repartent jamais vers la page.
@@ -33,6 +36,10 @@ type Settings struct {
 	AnnounceText    string `json:"announceText"`    // {chaine} {titre} {jeu} {lien}
 	Recap           bool   `json:"recap"`
 	RecapWebhook    string `json:"recapWebhook"` // salon #recap-live
+	// Favorites : les scènes marquées d'une étoile, proposées en premier quand on prépare un live.
+	Favorites []string `json:"favorites,omitempty"`
+	// SceneOrder : l'ordre choisi en glissant les scènes. OBS ne permet pas de changer le sien d'ici.
+	SceneOrder []string `json:"sceneOrder,omitempty"`
 }
 
 const defaultAnnounce = "🔴 **{chaine}** est en live : {titre}\n🎮 {jeu}\n{lien}"
@@ -69,6 +76,10 @@ type Deps struct {
 	Game    func(context.Context) *Game // nil sans partie en cours
 	Risk    func() string               // low, medium, high (module HUNE Security)
 	Twitch  Twitch
+	// LiveSince : début du live d'après Twitch, zéro sans live. Optionnel.
+	LiveSince func() time.Time
+	// PageOpen : la page de Hune (chat, défi) qui porte cet identifiant est-elle ouverte dans OBS ?
+	PageOpen func(id string) bool
 }
 
 type current struct {
@@ -97,9 +108,12 @@ type Module struct {
 	obsErr     string
 	obsRun     bool // OBS ouvert, lu à obsRunAt
 	obsRunAt   time.Time
+	pagesAt    time.Time // dernière vérification des chats posés dans OBS (chat.go)
 	busyUntil  time.Time // OBS saute des images en plein live : l'aperçu ralentit jusque-là
 	discordErr string
 	reports    []Report
+	announced  time.Time   // dernière annonce Discord : un live n'est annoncé qu'une fois, même si Hune redémarre
+	desc       Description // pour l'annonce du prochain live (plan.go)
 	quick      quickState
 	video      videoState
 
@@ -114,22 +128,25 @@ func New(path string, deps Deps) *Module {
 	m := &Module{path: path, deps: deps, s: Settings{OBSAddr: "localhost:4455"}}
 	if b, err := os.ReadFile(path); err == nil {
 		var f struct {
-			Settings Settings `json:"settings"`
-			Reports  []Report `json:"reports"`
+			Settings    Settings    `json:"settings"`
+			Reports     []Report    `json:"reports"`
+			Description Description `json:"description"`
+			Announced   time.Time   `json:"announcedAt"`
 		}
 		if err := json.Unmarshal(b, &f); err != nil {
 			log.Printf("live.json : %v", err)
 		} else {
-			m.s, m.reports = f.Settings, f.Reports
+			m.s, m.reports, m.desc, m.announced = f.Settings, f.Reports, f.Description, f.Announced
 		}
 	}
 	m.obs, m.view = NewOBS(m.s.OBSAddr, m.s.OBSPassword), NewOBS(m.s.OBSAddr, m.s.OBSPassword)
+	m.obs.decorDir = filepath.Join(filepath.Dir(path), "obs-images")
 	return m
 }
 
 func (m *Module) saveLocked() error {
-	b, _ := json.MarshalIndent(map[string]any{"settings": m.s, "reports": m.reports}, "", "  ")
-	return os.WriteFile(m.path, b, 0o600)
+	b, _ := json.MarshalIndent(map[string]any{"settings": m.s, "reports": m.reports, "description": m.desc, "announcedAt": m.announced}, "", "  ")
+	return safefile.Write(m.path, b, 0o600)
 }
 
 func newID() string {
@@ -165,6 +182,7 @@ func (m *Module) Run(ctx context.Context) {
 		}
 		tick++
 		m.step(ctx, tick)
+		m.keepPages(ctx)
 		m.checkVideo(ctx)
 	}
 }
@@ -256,19 +274,30 @@ func (m *Module) step(ctx context.Context, tick int) {
 		x.Game, x.GameFPS, x.GPUTemp = g.Name, g.FPS, g.GPUTemp
 	}
 
+	since := m.liveSince(c.Start, st, twLive, now)
+
 	m.mu.Lock()
 	if m.cur == c && len(c.Samples) < 12*3600/5 { // 12 h au plus
 		c.Samples = append(c.Samples, x)
 	}
+	if m.announced.After(since) { // déjà fait avant un redémarrage de Hune
+		c.Announced = true
+	}
 	announce := !c.Announced && m.s.Announce && m.s.AnnounceWebhook != "" && (twLive || now.Sub(c.Start) > 3*time.Minute)
 	if announce {
-		c.Announced = true
+		c.Announced, m.announced = true, now
 	}
 	started := !c.Notified && (twLive || now.Sub(c.Start) > 3*time.Minute)
 	if started {
 		c.Notified = true
 	}
-	s := m.s
+	s, desc := m.s, m.desc.current(now)
+	if announce {
+		m.desc = Description{} // elle ne sert qu'une fois
+		if err := m.saveLocked(); err != nil {
+			log.Printf("live.json : %v", err)
+		}
+	}
 	m.mu.Unlock()
 
 	if started && m.OnStart != nil && (st == nil || st.DurationMs < lateStart.Milliseconds()) {
@@ -280,8 +309,24 @@ func (m *Module) step(ctx context.Context, tick int) {
 	}
 	if announce {
 		ch, _, _, _ := m.deps.Twitch.ChannelInfo()
-		m.post(ctx, s.AnnounceWebhook, "", AnnounceMessage(s.AnnounceText, ch, c.Title, c.Game))
+		m.post(ctx, s.AnnounceWebhook, "", withDescription(AnnounceMessage(s.AnnounceText, ch, c.Title, c.Game), desc))
 	}
+}
+
+// liveSince : le vrai début du live, que Hune n'a pas toujours vu.
+func (m *Module) liveSince(seen time.Time, st *OBSStats, twLive bool, now time.Time) time.Time {
+	since := seen
+	if st != nil && st.Streaming {
+		if t := now.Add(-time.Duration(st.DurationMs) * time.Millisecond); t.Before(since) {
+			since = t
+		}
+	}
+	if twLive && m.deps.LiveSince != nil {
+		if t := m.deps.LiveSince(); !t.IsZero() && t.Before(since) {
+			since = t
+		}
+	}
+	return since
 }
 
 // AnnounceMessage remplit le modèle du message « en live ».
@@ -328,7 +373,7 @@ func RecapText(r Report) string {
 		line("👀 pic à %d spectateurs, %d en moyenne\n", r.PeakViewers, r.AvgViewers)
 	}
 	if r.HasOBS {
-		line("📡 images perdues : %.1f %% réseau · %.1f %% rendu · %.1f %% encodeur\n", r.DroppedPct, r.RenderPct, r.EncodePct)
+		line("📡 images perdues : %s %% réseau · %s %% rendu · %s %% encodeur\n", text.Dec(r.DroppedPct), text.Dec(r.RenderPct), text.Dec(r.EncodePct))
 	}
 	cpu := fmt.Sprintf("🖥️ CPU %.0f %% en moyenne, %.0f %% au plus", r.CPUAvg, r.CPUMax)
 	if r.GameFPSAvg != nil {
@@ -395,6 +440,7 @@ type Overview struct {
 	Heavy        []Heavy  `json:"heavy"`
 	Checks       []Check  `json:"checks"`
 	Settings     Public   `json:"settings"`
+	Description  string   `json:"description"` // attend l'annonce du prochain live
 	DiscordError string   `json:"discordError"`
 	Reports      []Report `json:"reports"` // graphique seulement pour le dernier
 }
@@ -424,7 +470,7 @@ func (m *Module) Overview(ctx context.Context) Overview {
 	}
 	ov.OBS.Configured, ov.OBS.Error, ov.OBS.Stats = s.OBSAddr != "", m.obsErr, m.obsStats
 	ov.OBS.Connected = m.obsStats != nil
-	ov.DiscordError = m.discordErr
+	ov.DiscordError, ov.Description = m.discordErr, m.desc.current(time.Now())
 	if c := m.cur; c != nil {
 		start := c.Start
 		ov.Active, ov.Start, ov.Source, ov.Title, ov.Game = true, &start, c.Source, c.Title, c.Game
@@ -490,6 +536,7 @@ func plural(n int) string {
 
 func (m *Module) Routes(add func(string, http.HandlerFunc)) {
 	m.sceneRoutes(add)
+	m.planRoutes(add)
 	add("GET /api/live", func(w http.ResponseWriter, r *http.Request) {
 		httpx.JSON(w, m.Overview(r.Context()))
 	})
@@ -562,7 +609,7 @@ func (m *Module) Routes(add func(string, http.HandlerFunc)) {
 			return
 		}
 		m.mu.Lock()
-		s := m.s
+		s, desc := m.s, m.desc.current(time.Now())
 		m.mu.Unlock()
 		var err error
 		switch in.What {
@@ -577,7 +624,7 @@ func (m *Module) Routes(add func(string, http.HandlerFunc)) {
 			}
 		case "announce":
 			ch, title, game, _ := m.deps.Twitch.ChannelInfo()
-			err = sendTest(r.Context(), s.AnnounceWebhook, i18n.T("(essai)")+" "+AnnounceMessage(s.AnnounceText, ch, title, game))
+			err = sendTest(r.Context(), s.AnnounceWebhook, i18n.T("(essai)")+" "+withDescription(AnnounceMessage(s.AnnounceText, ch, title, game), desc))
 		case "recap":
 			err = sendTest(r.Context(), s.RecapWebhook, i18n.T("(essai) Le rapport de tes lives arrivera ici."))
 		default:

@@ -3,14 +3,20 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'r
 import { IconArrowDown, IconArrowUp } from '../../components/icons'
 import { useAction } from '../../components/useAction'
 import { obsSource, sendObs } from '../../core/api'
-import type { ObsChoice, ObsItem, ObsItemChange, ObsKind, ObsRect, ObsScene, ObsSource } from '../../core/types'
+import type { ObsChoice, ObsCut, ObsItem, ObsItemChange, ObsKind, ObsRect, ObsScene, ObsSource } from '../../core/types'
 import { IconCross, IconEye, KindIcon } from './sceneIcons'
-import { addHelp, kindLabels, textColors, places, screenMap } from './scenes'
+import { BehindForm } from './BehindForm'
+import { ChallengeEditor } from './ChallengeEditor'
+import { DelayedColor } from './LookControls'
+import { ChatLookForm, DecorForm } from './SceneLooks'
+import { addHelp, challengePlaces, chatPlaces, isCut, isPage, kindLabels, textColors, places, screenMap, wholeImage, type SideMode } from './scenes'
 
 const choiceTitle: Partial<Record<ObsKind, string>> = { screen: 'Quel écran montrer ?', game: 'Quel jeu ?', window: 'Quelle fenêtre ?', webcam: 'Quelle caméra ?' }
 
-export function SceneItems({ scene, selected, onSelect, onChange }: {
-  scene: ObsScene; selected: number | null; onSelect: (id: number | null) => void; onChange: () => void
+interface Canvas { ratio: number; height: number }
+
+export function SceneItems({ scene, cuts, canvas, streaming, side, onSide, selected, onSelect, onChange }: {
+  scene: ObsScene; cuts: ObsCut[]; canvas: Canvas; streaming: boolean; side: (i: ObsItem) => SideMode; onSide: (name: string, m: SideMode) => void; selected: number | null; onSelect: (id: number | null) => void; onChange: () => void
 }) {
   const act = useAction(onChange)
   const change = (id: number, c: ObsItemChange) => act.run(() => sendObs('PUT', '/items', { scene: scene.name, id, ...c }))
@@ -35,7 +41,7 @@ export function SceneItems({ scene, selected, onSelect, onChange }: {
                 <button type="button" className="icon-button" disabled={act.busy} title={it.visible ? 'Cacher' : 'Montrer'} aria-label={`${it.visible ? 'Cacher' : 'Montrer'} ${it.name}`} aria-pressed={it.visible} onClick={() => change(it.id, { visible: !it.visible })}><IconEye off={!it.visible} /></button>
                 <button type="button" className="icon-button" disabled={act.busy} title="Retirer de la scène" aria-label={`Retirer ${it.name} de la scène`} onClick={() => { if (open) onSelect(null); act.run(() => remove(scene.name, it)) }}><IconCross /></button>
               </div>
-              {open && <ItemEditor key={it.name} item={it} busy={act.busy} change={(c) => change(it.id, c)} />}
+              {open && <ItemEditor key={it.name} item={it} cuts={cuts} canvas={canvas} streaming={streaming} side={side(it)} onSide={(m) => onSide(it.name, m)} busy={act.busy} change={(c) => change(it.id, c)} />}
             </li>
           )
         })}
@@ -88,10 +94,11 @@ function useRemoval(onChange: () => void) {
   }
 }
 
-function ItemEditor({ item, busy, change }: { item: ObsItem; busy: boolean; change: (c: ObsItemChange) => Promise<boolean> }) {
+function ItemEditor({ item, cuts, canvas, streaming, side, onSide, busy, change }: { item: ObsItem; cuts: ObsCut[]; canvas: Canvas; streaming: boolean; side: SideMode; onSide: (m: SideMode) => void; busy: boolean; change: (c: ObsItemChange) => Promise<boolean> }) {
   const [src, setSrc] = useState<ObsSource | null>(null)
   const [version, setVersion] = useState(0)
-  const hasSource = !['scene', 'group'].includes(item.kind)
+  const hasSource = !['scene', 'group', 'chat', 'challenge'].includes(item.kind)
+  const whole = !isPage(item) && (item.stretched || isCut(item.crop)) ? wholeImage(item, canvas.ratio) : null
 
   useEffect(() => {
     if (!hasSource) return
@@ -127,17 +134,31 @@ function ItemEditor({ item, busy, change }: { item: ObsItem; busy: boolean; chan
       {src && item.kind === 'text' && <FieldForm key={`t${src.text}`} label="Texte" value={src.text} busy={busy} onSave={async (text) => { if (await change({ text })) setVersion((v) => v + 1) }} />}
       {src && item.kind === 'text' && <ColorPicker value={src.color} busy={busy} onPick={async (color) => { if (await change({ color })) setVersion((v) => v + 1) }} />}
       {src && item.kind === 'web' && <FieldForm key={`u${src.url}`} label="Adresse de la page" value={src.url} busy={busy} onSave={async (url) => { if (await change({ url })) setVersion((v) => v + 1) }} />}
+      {item.chat && <ChatLookForm look={item.chat} height={canvas.height} streaming={streaming} busy={busy} onChange={(chat) => change({ chat })} />}
+      {item.kind === 'challenge' && <ChallengeEditor />}
+      {item.decor && <DecorForm item={item} decor={item.decor} canvas={canvas.ratio} busy={busy} change={change} />}
+      {item.kind === 'webcam' && item.decor && cuts.length > 0 && <BehindForm item={item} cuts={cuts} busy={busy} change={change} />}
       {item.kind !== 'audio' && item.kind !== 'color' && (
         <div>
           <p className="stat-label">Place</p>
           <div className="place-grid">
-            {places.map((p) => (
-              <button key={p.id} type="button" className={near(p.rect) ? 'is-on' : ''} title={p.label} aria-label={p.label} disabled={busy} onClick={() => change({ rect: p.rect })}>
+            {(item.chat ? chatPlaces : item.kind === 'challenge' ? challengePlaces : places).map((p) => (
+              <button key={p.id} type="button" className={near(p.rect) ? 'is-on' : ''} title={p.label} aria-label={p.label} disabled={busy} onClick={() => change({ rect: p.rect, stretch: false })}>
                 <i style={{ left: `${p.rect.x * 100}%`, top: `${p.rect.y * 100}%`, width: `${p.rect.w * 100}%`, height: `${p.rect.h * 100}%` }} />
               </button>
             ))}
           </div>
           {item.rect === null && <p className="muted small">Cet élément est tourné dans OBS : choisir une place le remet droit.</p>}
+        </div>
+      )}
+      {!isPage(item) && item.rect && item.kind !== 'color' && (
+        <div>
+          <p className="stat-label">Quand tu tires un côté</p>
+          <div className="chip-row">
+            {([['crop', 'Couper l’image'], ['stretch', 'Étirer l’image']] as [SideMode, string][]).map(([m, label]) => <button key={m} type="button" className={`button button-sm${side === m ? ' is-on' : ''}`} aria-pressed={side === m} onClick={() => onSide(m)}>{label}</button>)}
+          </div>
+          <p className="muted small">{side === 'crop' ? 'Rien n’est déformé : le bord cache ou montre une partie de l’image.' : 'Toute l’image reste visible, mais elle se déforme.'}</p>
+          {whole && <button type="button" className="linkbtn small" disabled={busy} onClick={() => change(whole)}>Remettre l’image entière</button>}
         </div>
       )}
     </div>
@@ -164,20 +185,12 @@ function ScreenPicker({ choices, busy, onPick }: { choices: ObsChoice[]; busy: b
 
 /** Quelques couleurs prêtes, ou n'importe laquelle avec la palette du système */
 function ColorPicker({ value, busy, onPick }: { value: string; busy: boolean; onPick: (c: string) => void }) {
-  const [draft, setDraft] = useState<string | null>(null) // la palette envoie une valeur à chaque mouvement
-  const latest = useRef(onPick)
-  useEffect(() => { latest.current = onPick })
-  useEffect(() => {
-    if (draft === null) return
-    const id = setTimeout(() => { latest.current(draft); setDraft(null) }, 300)
-    return () => clearTimeout(id)
-  }, [draft])
   return (
     <div>
       <p className="stat-label">Couleur</p>
       <div className="chip-row">
         {textColors.map((c) => <button key={c.value} type="button" className={`color-dot${value === c.value ? ' is-on' : ''}`} style={{ background: c.value }} title={c.label} aria-label={c.label} aria-pressed={value === c.value} disabled={busy} onClick={() => onPick(c.value)} />)}
-        <label className="color-more small"><input type="color" value={draft ?? value} onChange={(e) => setDraft(e.target.value)} />Autre</label>
+        <DelayedColor value={value} onPick={onPick} />
       </div>
     </div>
   )

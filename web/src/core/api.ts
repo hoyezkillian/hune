@@ -8,18 +8,26 @@
 //
 // Les écritures (relance admin, réglages des alertes) passent aussi par ici.
 
+import { forget, keeper, recall } from './recall'
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { actionsState, hardware as mockHardware, homeOverview, machines as mockMachines, securityEvents, securityReports, tickMetrics } from './mock'
+import { actionsState, hardware as mockHardware, homeOverview, machines as mockMachines, securityEvents, securityReports, serverState, tickMetrics } from './mock'
 import { demoDeals, demoSearch, demoTutorial, gamingOverview } from './mockGaming'
+import { demoChat } from './mockAssistant'
+import type { ChatTurn, ServerState } from './types'
 import { briefOverview } from './mockBrief'
-import { liveOverview } from './mockLive'
+import { demoCategories, liveOverview } from './mockLive'
 import { demoObs, demoShot, demoSource } from './mockObs'
 import type { ObsSource, ObsState } from './types'
 import { demoShortcuts } from './mockShortcuts'
 import type { ShortcutsOverview } from './types'
 import { demoPanel } from './mockPanel'
-import type { PanelNow, PanelOverview, PanelSettings } from './types'
+import type { PanelChange, PanelNow, PanelOverview, VoiceOverview, VoiceSettings, VoiceState } from './types'
+import { demoVoice } from './mockVoice'
 import { modeChoices, modesOverview } from './mockModes'
+import { demoChallenge } from './mockChallenge'
+import type { Challenge, ChallengePatch, ChallengePress } from './types'
+import { demoReminders } from './mockReminders'
+import type { NoticeFeed, NoticeSettings, Reminder, Reminders } from './types'
 import { demoTidy } from './mockTidy'
 import type { TidyOverview, TidyReopened, TidyReport, TidyRequest } from './types'
 import { savingsOverview } from './mockSavings'
@@ -34,7 +42,7 @@ import type { Savings, ClipsOverview, CareCleanResult, CareDiagnosis, CareOvervi
 declare global {
   interface Window {
     /** token : mode normal (sur ce PC). login : mode mot de passe (accès par le réseau), aucun secret dans la page */
-    __HUNE__?: { token?: string; login?: boolean; lang?: string; store?: boolean }
+    __HUNE__?: { token?: string; login?: boolean; lang?: string; trial?: boolean; store?: boolean }
   }
 }
 
@@ -44,6 +52,9 @@ const API_TOKEN = embedded?.token ?? import.meta.env.VITE_API_TOKEN ?? ''
 
 /** true quand l'interface est branchée sur un vrai agent */
 export const isLive = API_URL !== undefined
+
+/** Version d'essai (agent/internal/trial), ouverte avant une publication */
+export const isTrial = embedded?.trial === true
 
 /** Mode mot de passe : la page doit se connecter (cookie de session) avant de lire quoi que ce soit */
 export const needsLogin = embedded?.login === true
@@ -137,7 +148,16 @@ async function isElevated() {
 export const useUpdate = () => usePolled<UpdateInfo | null>('/api/update', null, 600_000)
 
 /** Relit tout de suite la dernière release sur GitHub (bouton « Vérifier »). */
-export const checkUpdateNow = () => fetchJSON<UpdateInfo>('/api/update?fresh=1')
+export async function checkUpdateNow(): Promise<UpdateInfo> {
+  const info = await fetchJSON<UpdateInfo>('/api/update?fresh=1')
+  updateListeners.forEach((l) => l(info)) // la barre du haut suit, même si la demande vient de Ctrl+K
+  return info
+}
+const updateListeners = new Set<(info: UpdateInfo) => void>()
+export function onUpdateChecked(l: (info: UpdateInfo) => void) {
+  updateListeners.add(l)
+  return () => { updateListeners.delete(l) }
+}
 
 /** Installe la dernière version : l'agent redémarre, puis la page se recharge sur la nouvelle. */
 export async function applyUpdate(from: string) {
@@ -298,6 +318,9 @@ function groupByMachine(events: SecurityEvent[]) {
   return out
 }
 
+/** Lit l'état d'un module une fois, au moment d'agir */
+export const readNow = <T>(path: string) => fetchJSON<T>(path)
+
 /** Réglages des alertes (téléphone, Discord). En démo : null (rien à régler). */
 export const getAlertSettings = () => (isLive ? fetchJSON<AlertSettings>('/api/settings/alerts') : Promise.resolve(null))
 
@@ -333,11 +356,13 @@ export const getPhoneLink = () => fetchJSON<{ topic: string }>('/api/settings/al
  */
 export async function send<T = void>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
   if (!isLive) throw new Error('Disponible dans l’application (.exe) : ici, ce sont des données de démo.')
+  forget()
   const res = await fetch(`${API_URL}${path}`, {
     method,
     headers: { ...auth(), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   })
+  forget() // une lecture partie pendant l'écriture ne doit pas être gardée non plus
   if (!res.ok) {
     const err = (await res.json().catch(() => ({}))) as { error?: string }
     throw new Error(err.error ?? `Hune a répondu une erreur (${res.status})`)
@@ -375,9 +400,10 @@ export const askLocalAi = (text: string) => send<{ available: boolean; suspiciou
 /**
  * Hook générique : lit `path` toutes les `intervalMs` (0 = une seule fois).
  * En démo, renvoie `demo`. reload() relit tout de suite (après une modification).
+ * Une page déjà vue s'ouvre avec sa dernière réponse (core/recall.ts), relue aussitôt.
  */
 export function usePolled<T>(path: string, demo: T, intervalMs = 0): { data: T | null; error: string | null; reload: () => void } {
-  const [data, setData] = useState<T | null>(isLive ? null : demo)
+  const [data, setData] = useState<T | null>(() => (isLive ? recall<T>(path) : demo))
   const [error, setError] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
 
@@ -386,7 +412,9 @@ export function usePolled<T>(path: string, demo: T, intervalMs = 0): { data: T |
     let cancelled = false
     async function refresh() {
       try {
+        const keep = keeper(path)
         const d = await fetchJSON<T>(path)
+        keep(d)
         if (!cancelled) {
           setData(d)
           setError(null)
@@ -416,6 +444,15 @@ export const setAutostart = (enabled: boolean) => send<Autostart>('PUT', '/api/a
 export const useActionsState = () => usePolled<ActionsState>('/api/actions', actionsState, 15_000)
 export const runAction = (kind: string, target: string) => send<{ message: string }>('POST', '/api/actions', { kind, target })
 
+// ── Ton serveur, à côté du PC ────────────────────────────────
+
+export const useServer = () => usePolled<ServerState>('/api/server', serverState, 3000)
+/** fingerprint renvoyée non vide : serveur jamais vu, à accepter en la renvoyant. */
+export const linkServer = (input: { address: string; user: string; password: string; fingerprint: string }) => send<{ fingerprint: string }>('POST', '/api/server', input)
+export const showServer = (enabled: boolean) => send<ServerState>('PUT', '/api/server', { enabled })
+/** keyLeft : le serveur ne répondait pas, la clé de Hune y est encore. */
+export const removeServer = () => send<{ keyLeft: boolean }>('DELETE', '/api/server')
+
 // ── HUNE Network ─────────────────────────────────────────────
 
 /** Processus gourmands, seuils d'alerte et sauvegardes */
@@ -438,6 +475,9 @@ export const getDiagnosis = () => (isLive ? fetchJSON<CareDiagnosis>('/api/care/
 /** closed = false : le programme est encore ouvert (il demande sûrement d'enregistrer) */
 export const closeCareApp = (name: string, force: boolean) => send<{ closed: boolean }>('POST', '/api/care/close', { name, force })
 export const restartComputer = () => send('POST', '/api/care/restart')
+export const shutdownComputer = () => send('POST', '/api/care/shutdown')
+/** Ouvre une page des Paramètres de Windows, parmi celles que l'agent connaît. */
+export const openWindowsSettings = (page: 'update' | 'printers' | 'microphone') => send('POST', '/api/care/settings', { page })
 
 // ── Outils ────────────────────────────────────────────────
 
@@ -508,8 +548,8 @@ export const deleteStreamIdea = (id: string) => send('DELETE', `/api/twitch/idea
 export const useLive = () => usePolled<LiveOverview>('/api/live', liveOverview, 5_000)
 
 /** Scènes OBS. En démo, les boutons agissent sur de fausses scènes (demoObs). */
-export function useObs() {
-  const live = usePolled<ObsState>('/api/live/obs', demoObs.state, 2_000)
+export function useObs(every = 2_000) {
+  const live = usePolled<ObsState>('/api/live/obs', demoObs.state, every)
   const demo = useSyncExternalStore(demoObs.subscribe, () => demoObs.state)
   return isLive ? live : { ...live, data: demo }
 }
@@ -517,6 +557,13 @@ export const sendObs = <T = void>(method: 'POST' | 'PUT' | 'DELETE', path: strin
   isLive ? send<T>(method, `/api/live/obs${path}`, body) : demoObs.send<T>(method, path, body)
 /** Ouvre OBS et le branche. Sans show, il reste caché près de l'horloge. */
 export const launchObs = async (show = false) => (await sendObs<{ message: string }>('POST', '/launch', { show })).message
+/** L'état d'OBS, lu une fois */
+export const readObs = async (): Promise<ObsState> => (isLive ? fetchJSON<ObsState>('/api/live/obs') : demoObs.state)
+/** Garde la description pour l'annonce du prochain live, et dit si cette annonce est activée. */
+export async function saveDescription(description: string): Promise<{ announce: boolean }> {
+  await send('PUT', '/api/live/description', { description })
+  return { announce: (await fetchJSON<LiveOverview>('/api/live')).settings.announce }
+}
 /** Image d'une scène, telle que les spectateurs la voient (adresse data:) */
 export const obsShot = async (scene: string, width: number) =>
   isLive ? (await fetchJSON<{ image: string }>(`/api/live/obs/shot?scene=${encodeURIComponent(scene)}&w=${width}`)).image : demoShot(scene)
@@ -526,8 +573,43 @@ export async function obsFrame(scene: string, width: number, signal: AbortSignal
   if (!res.ok) throw new Error(`Hune a répondu une erreur (${res.status})`)
   return { image: await res.blob(), busy: res.headers.get('X-Obs-Busy') === '1' }
 }
-/** Allume la caméra virtuelle d'OBS. À rappeler tant qu'on la regarde : sinon Hune l'éteint. */
-export const watchObsVideo = () => send<{ busy: boolean }>('POST', '/api/live/obs/video')
+/** Allume la caméra virtuelle d'OBS. À rappeler tant qu'on la regarde : sinon Hune l'éteint.
+ *  open : la page la tient déjà ; again : la personne vient de cliquer. */
+export const watchObsVideo = (ask: { open: boolean; again: boolean }) => send<{ state: 'on' | 'off' | 'busy' }>('POST', '/api/live/obs/video', ask)
+/** De faux messages pendant 20 s, pour régler le chat des viewers avant que quelqu'un n'écrive */
+export const sampleObsChat = async () => { if (isLive) await send('POST', '/api/twitch/overlay/sample') }
+
+const CHALLENGE = 'hune-challenge'
+/** Le défi montré aux viewers */
+export function useChallenge(intervalMs = 5_000) {
+  const live = usePolled<Challenge>('/api/challenge', demoChallenge.state, intervalMs)
+  const demo = useSyncExternalStore(demoChallenge.subscribe, () => demoChallenge.state)
+  const { reload } = live
+  useEffect(() => {
+    window.addEventListener(CHALLENGE, reload)
+    return () => window.removeEventListener(CHALLENGE, reload)
+  })
+  return isLive ? live : { ...live, data: demo }
+}
+export async function setChallenge(patch: ChallengePatch) {
+  if (!isLive) return demoChallenge.set(patch)
+  await send('PUT', '/api/challenge', patch)
+  window.dispatchEvent(new Event(CHALLENGE))
+}
+/** Le fond importé (data:image/…), ou '' pour l'enlever */
+export async function setChallengePicture(image: string, ratio: number) {
+  if (!isLive) return demoChallenge.picture(image, ratio)
+  await send('PUT', '/api/challenge/image', { image })
+  window.dispatchEvent(new Event(CHALLENGE))
+}
+export const readChallengePicture = async () => (isLive ? (await fetchJSON<{ image: string }>('/api/challenge/image')).image : demoChallenge.image)
+export const readChallenge = async (): Promise<Challenge> => (isLive ? fetchJSON<Challenge>('/api/challenge') : demoChallenge.state)
+/** Change un compteur : by = -1 pour corriger ; sans jeu, celui en cours */
+export async function pressChallenge(what: ChallengePress, more: { by?: number; game?: string; name?: string } = {}) {
+  if (!isLive) return demoChallenge.press(what, more)
+  await send('POST', '/api/challenge/press', { what, ...more })
+  window.dispatchEvent(new Event(CHALLENGE))
+}
 export const obsSource = async (name: string): Promise<ObsSource> =>
   isLive ? fetchJSON<ObsSource>(`/api/live/obs/source?name=${encodeURIComponent(name)}`) : demoSource(name)
 
@@ -547,6 +629,31 @@ export const pauseShortcuts = async (on: boolean) => { if (isLive) await send('P
 export const runShortcut = async (id: string) => (isLive ? (await send<{ message: string }>('POST', '/api/shortcuts/run', { id })).message : demoPanel.run(id))
 export const installDeckPlugin = () => send('POST', '/api/shortcuts/deck')
 
+// ── Parler à l'Assistant ──────────────────────────────────
+
+/** Attend une nouveauté depuis la version v (20 s au plus) */
+export const nextVoice = (v: number, client: string, front: boolean, signal: AbortSignal) =>
+  fetchJSON<VoiceState>(`/api/voice?v=${v}&client=${encodeURIComponent(client)}&front=${front ? 1 : 0}`, signal)
+export function useVoiceSettings() {
+  const live = usePolled<VoiceOverview>('/api/voice/settings', demoVoice.overview, 3_000)
+  const demo = useSyncExternalStore(demoVoice.subscribe, () => demoVoice.state)
+  return isLive ? live : { ...live, data: { ...demoVoice.overview, state: demo } }
+}
+export const saveVoice = async (change: Partial<Pick<VoiceSettings, 'on' | 'device' | 'sound'>>) => { if (isLive) await send('PUT', '/api/voice/settings', change); else demoVoice.save(change) }
+/** Télécharge ce qu'il faut pour ce modèle, puis active le micro */
+export const installVoice = async () => { if (isLive) await send('POST', '/api/voice/install'); else demoVoice.save({ on: true }) }
+/** Allume le micro, ou dit que la phrase est finie */
+export const toggleVoice = async (client: string) => { if (isLive) await send('POST', '/api/voice/toggle', { client }); else demoVoice.toggle(client) }
+/** Le son du dernier essai de micro, gardé une minute en mémoire par Hune. */
+export async function trialSound(): Promise<Blob> {
+  const res = await fetch(`${API_URL}/api/voice/trial`, { headers: auth() })
+  if (!res.ok) throw new Error('Ta voix a déjà été effacée. Refais un essai.')
+  return res.blob()
+}
+export const cancelVoice = async () => { if (isLive) await send('POST', '/api/voice/cancel'); else demoVoice.cancel() }
+/** La phrase écrite, donnée une seule fois ; '' si elle n'est plus là */
+export const takeVoice = async (id: number, client: string) => (isLive ? (await send<{ text: string }>('POST', '/api/voice/take', { id, client })).text : demoVoice.take())
+
 // ── Panneau par-dessus le jeu ─────────────────────────────
 
 export function usePanel() {
@@ -554,6 +661,12 @@ export function usePanel() {
   const demo = useSyncExternalStore(demoPanel.subscribe, () => demoPanel.overview)
   return isLive ? live : { ...live, data: demo }
 }
+/** Températures en °C ; null si Hune ne peut pas les lire (carte autre que NVIDIA, processeur sans sonde ouverte). */
+export async function readTemps(): Promise<{ cpu: number | null; gpu: number | null }> {
+  const { stats } = isLive ? await fetchJSON<PanelNow>('/api/panel/now') : demoPanel.now
+  return { cpu: stats.cpuTemp, gpu: stats.gpuTemp }
+}
+
 /** Performances, et son des applis quand le panneau est ouvert */
 export function usePanelNow(sound: boolean) {
   const live = usePolled<PanelNow>(`/api/panel/now${sound ? '?sound=1' : ''}`, demoPanel.now, sound ? 1_000 : 2_000)
@@ -574,26 +687,62 @@ export function useSoundWhen(on: boolean): PanelNow | null {
   }, [on])
   return isLive ? live : demo
 }
-export const savePanel = async (s: Partial<PanelSettings>) => { if (isLive) await send('PUT', '/api/panel', s); else demoPanel.save(s) }
+export const savePanel = async (s: PanelChange) => { if (isLive) await send('PUT', '/api/panel', s); else demoPanel.save(s) }
 export const openPanel = () => send('POST', '/api/panel/open')
+/** Montre la version discrète telle qu'en jeu, à déplacer et à agrandir à la souris ; keepPanel : c'est fini */
+export const arrangePanel = () => send('POST', '/api/panel/arrange')
+export const keepPanel = () => send('POST', '/api/panel/keep')
 export const closePanel = () => send('POST', '/api/panel/close')
 /** id : '' pour tout le PC */
 export const setSound = async (c: { id: string; volume?: number; muted?: boolean }) => { if (isLive) await send('PUT', '/api/panel/sound', c); else demoPanel.sound(c) }
-/** Ouvre Hune en grand sur ce PC */
-export const openHune = () => send('POST', '/api/launch?mode=app')
+/** Montre Hune en grand sur ce PC : sa fenêtre déjà ouverte, sinon une nouvelle */
+export const openHune = () => send('POST', '/api/launch?mode=show')
 
 export const searchCategories = (q: string) =>
-  isLive ? fetchJSON<TwitchCategory[]>(`/api/twitch/categories?q=${encodeURIComponent(q)}`) : Promise.resolve(q ? [{ id: '1245620', name: 'ELDEN RING', boxArtUrl: '' }] : [])
+  isLive ? fetchJSON<TwitchCategory[]>(`/api/twitch/categories?q=${encodeURIComponent(q)}`) : Promise.resolve(demoCategories.filter((c) => c.name.toLowerCase().includes(q.toLowerCase())))
+
+let top: { at: number; list: Promise<{ top: TwitchCategory[]; mine: string[] }> } | null = null
+/** Les catégories les plus regardées de Twitch et les noms de tes jeux Steam, pour reconnaître un jeu dans un titre. Gardés 10 min. */
+export function topCategories() {
+  if (!isLive) return Promise.resolve({ top: demoCategories, mine: [] as string[] })
+  if (!top || Date.now() - top.at > 600_000) {
+    const list = Promise.all([
+      fetchJSON<TwitchCategory[]>('/api/twitch/categories/top').catch(() => []),
+      fetchJSON<GamingOverview>('/api/gaming').then((g) => (g.library ?? []).map((x) => x.name), () => []),
+    ]).then(([most, mine]) => {
+      if (!most.length) top = null // Twitch n'a pas répondu : on redemandera
+      return { top: most, mine }
+    })
+    top = { at: Date.now(), list }
+  }
+  return top.list
+}
 
 export const useBrief = () => usePolled<BriefOverview>('/api/brief', briefOverview, 300_000)
 
 export const getAIStatus = () => fetchJSON<GamingSettings>('/api/gaming/ai')
+/** Une toute petite demande à l'IA réglée : rejette avec la raison si elle ne répond pas. */
+export const testAI = () => send('POST', '/api/gaming/ai/test', {})
 export const pullModel = (model = '') => send('POST', '/api/gaming/ai/pull', { model })
 
 /** L'IA cherche laquelle de ces actions répond à la demande ; elle n'en fait aucune. Renvoie des places dans la liste. */
 export const askAi = async (text: string, choices: string[]) => (await send<{ picks: number[] }>('POST', '/api/ask', { text, choices })).picks
 
-export const useGaming = (intervalMs = 60_000) => usePolled<GamingOverview>('/api/gaming', gamingOverview, intervalMs)
+/** Discuter avec l'IA réglée (page Assistant). `picks` : places dans `choices` des actions qu'elle conseille. */
+export const chatAi = (turns: ChatTurn[], choices: string[]) =>
+  isLive ? send<{ text: string; picks: number[] }>('POST', '/api/ask/chat', { turns, choices }) : demoChat(turns)
+
+export function useGaming(intervalMs = 60_000) {
+  const gm = usePolled<GamingOverview>('/api/gaming', gamingOverview, intervalMs)
+  // Hune vient de s'ouvrir et lit encore Steam : relire vite, sans attendre une minute.
+  const { data, reload } = gm
+  useEffect(() => {
+    if (!isLive || !data || data.updatedAt) return
+    const id = setTimeout(reload, 2000)
+    return () => clearTimeout(id)
+  }, [data]) // eslint-disable-line react-hooks/exhaustive-deps
+  return gm
+}
 
 /** Promos de la liste de souhaits Steam */
 export const useDeals = () => usePolled<Deals>('/api/gaming/deals', demoDeals, 60_000)
@@ -638,6 +787,45 @@ export const forgetStash = (id: string) => (isLive ? send('DELETE', `/api/tidy/s
 export const answerPairing = (id: string, accept: boolean) => send('POST', `/api/tidy/pairing/${encodeURIComponent(id)}`, { accept })
 /** Prépare le dossier de l'extension et l'ouvre sur le PC */
 export const prepareExtension = () => send<{ folder: string }>('POST', '/api/tidy/extension')
+
+// ── Rappels et petites notifications ─────────────────────
+
+const REMINDERS = 'hune:reminders'
+/** En démo, les rappels sonnent pour de vrai, dans la page. */
+export function useReminders(intervalMs = 5_000) {
+  const live = usePolled<Reminders>('/api/reminders', demoReminders.state, intervalMs)
+  const demo = useSyncExternalStore(demoReminders.subscribe, () => demoReminders.state)
+  // Ajouté par l'Assistant, terminé depuis une notification : toutes les listes affichées se relisent.
+  const { reload } = live
+  useEffect(() => {
+    window.addEventListener(REMINDERS, reload)
+    return () => window.removeEventListener(REMINDERS, reload)
+  })
+  return isLive ? live : { ...live, data: demo }
+}
+async function changeReminders(method: 'POST' | 'DELETE', path: string, body?: unknown) {
+  await send(method, `/api/reminders${path}`, body)
+  window.dispatchEvent(new Event(REMINDERS))
+}
+export const readReminders = async (): Promise<Reminders> => (isLive ? readNow<Reminders>('/api/reminders') : demoReminders.state)
+/** Crée un rappel : Hune prévient à l'heure, même page fermée. */
+export const addReminder = async (text: string, at: Date, repeat: Reminder['repeat'] = '') => (isLive ? changeReminders('POST', '', { text, at: at.toISOString(), repeat }) : demoReminders.add(text, at, repeat))
+/** Supprime un rappel à venir, ou range celui qui a sonné (« C'est fait ») */
+export const removeReminder = async (id: string) => (isLive ? changeReminders('DELETE', `/${encodeURIComponent(id)}`) : demoReminders.remove(id))
+export const snoozeReminder = async (id: string, minutes: number) => (isLive ? changeReminders('POST', `/${encodeURIComponent(id)}/snooze`, { minutes }) : demoReminders.snooze(id, minutes))
+/** Montre un essai : par-dessus un jeu, ou la notification de Windows */
+export const tryReminder = (game: boolean) => send('POST', '/api/reminders/try', { game })
+
+/** after = 0 : rien d'ancien, seulement les rappels qui attendent une réponse */
+export const readNotices = (after: number) => readNow<NoticeFeed>(`/api/notices?after=${after}`)
+export const useNoticeSettings = () => usePolled<{ available: boolean; settings: NoticeSettings }>('/api/notices/settings', { available: false, settings: { windows: true, game: true, sound: true } })
+/** null : pas de notification hors de Hune ici */
+export async function readNoticeSettings(): Promise<NoticeSettings | null> {
+  if (!isLive) return null
+  const { available, settings } = await readNow<{ available: boolean; settings: NoticeSettings }>('/api/notices/settings')
+  return available ? settings : null
+}
+export const saveNoticeSettings = (patch: Partial<NoticeSettings>) => send('PUT', '/api/notices/settings', patch)
 
 /** Applis et onglets évités grâce à Hune */
 export const useSavings = () => usePolled<Savings>('/api/savings', savingsOverview, 30_000)
@@ -685,6 +873,9 @@ export const disconnectPublish = (p: 'youtube' | 'tiktok') => send('POST', `/api
 export const publishVideo = (p: 'youtube' | 'tiktok', input: PublishInput) => send<EditorJob>('POST', `/api/editor/publish/${p}/upload`, input)
 /** Ouvre une adresse dans le navigateur par défaut (via l'agent), sinon dans un nouvel onglet. */
 export const openExternal = (url: string) => send('POST', '/api/open', { url }).catch(() => { window.open(url, '_blank', 'noopener') })
+/** Ouvre une recherche, dans le navigateur nommé s'il y en a un. false : il n'est pas installé, l'habituel a pris le relais. */
+export const openSearch = async (url: string, browser?: string): Promise<boolean> =>
+  (await send<{ found: boolean } | undefined>('POST', '/api/open', { url, browser }))?.found ?? true
 export const deleteEditorMedia = (id: string) => send('DELETE', `/api/editor/media?id=${encodeURIComponent(id)}`)
 /**
  * Adresse de lecture pour la balise <video> (lien temporaire donné par l'agent).

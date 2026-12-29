@@ -5,7 +5,7 @@ import { readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { draw } from './draw.mjs'
 
-const VERSION = '1.3.0.0' // la même que dans manifest.json
+const VERSION = '1.4.0.0' // la même que dans manifest.json
 const arg = (name) => process.argv[process.argv.indexOf(name) + 1]
 
 /** deck.json, écrit par Hune : dans %AppData%, ou dans le dossier de son paquet s'il vient du Microsoft Store.

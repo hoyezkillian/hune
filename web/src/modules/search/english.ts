@@ -5,7 +5,8 @@
 // Règles à garder :
 //  - une négation, une question ou un « except » se traduit toujours, sinon Hune agirait à contresens ;
 //  - un mot inconnu reste tel quel : asks.ts ne le reconnaît pas et ne propose rien.
-import { understand, wantsApps, wantsSound, type AskContext, type Understood } from './asks'
+import { chain } from './chain'
+import { asWritten, directly, understand, wantsApps, wantsSound, type AskContext, type Understood } from './asks'
 import { language } from '../../i18n'
 
 type Rule = [RegExp, string]
@@ -31,6 +32,9 @@ const actions: Rule[] = [
   rule('clean ?up|clean', 'nettoie'),
   rule('empty', 'vide'),
   rule('restart|reboot', 'redémarre'),
+  rule('(?:shut ?down|power off|turn off|switch off)(?= (?:my |the |this )?(?:pc|computer|laptop)$)|shut ?down|power off', 'éteins'),
+  rule('(?:check for |any |install )?(?:windows updates?|update windows)', 'mise à jour pc'),
+  rule('(?:check for |any )?updates?|up to date|new version', 'mise à jour'),
   rule('back ?up', 'sauvegarde'),
   // Jouer, travailler
   rule('(?:i[\'’]?m|i am) (?:going|about) to|i[\'’]?m gonna', 'je vais'),
@@ -76,6 +80,7 @@ const actions: Rule[] = [
 // Les choses dont on parle. À part, car une appli peut porter ces mots (« Game Bar »).
 const things: Rule[] = [
   rule('game mode|gaming mode', 'mode jeu'), rule('work mode', 'mode travail'), rule('evening mode|movie mode', 'mode soirée'),
+  rule('printers?', 'imprimante'), rule('temperatures?|temps', 'température'), rule('(?:too |so |very )?hot|overheat(?:s|ing)?', 'chauffe'), rule('graphics card|gpu', 'carte graphique'),
   rule('working', 'travailler'), rule('work', 'travailler'),
   rule('recycle bin|trash ?can|trash|bin', 'corbeille'),
   rule('computer|pc|laptop|machine', 'pc'),
@@ -86,7 +91,7 @@ const things: Rule[] = [
   rule('ideas?', 'idée'), rule('schedule|plan|calendar', 'planning'), rule('title', 'titre'), rule('category', 'catégorie'),
   rule('old|past|previous|last', 'ancien'), rule('announcements?|announce', 'annonce'), rule('notifications?|alerts?', 'notification'),
   rule('phone', 'téléphone'), rule('small|mini', 'petit'),
-  rule('scene', 'scène'), rule('panel|overlay', 'panneau'), rule('control', 'contrôle'), rule('settings', 'configuration'),
+  rule('scenes', 'scènes'), rule('scene', 'scène'), rule('favou?rites?', 'favorites'), rule('panel|overlay', 'panneau'), rule('control', 'contrôle'), rule('settings', 'configuration'),
   rule('tabs', 'onglets'), rule('tab', 'onglet'),
   rule('apps|applications|programs', 'applis'), rule('app|application|program', 'appli'), rule('windows(?! \\w)', 'fenêtres'), rule('desktop', 'bureau'), rule('mess', 'bazar'),
   rule('lying around|left open', 'qui traîne'),
@@ -115,12 +120,16 @@ export function toFrench(raw: string, all = true): string {
 
 /** understand() dans la langue de Hune. Les noms d'applis passent avant : « open Game Bar ». */
 export function understandEnglish(raw: string, ctx: AskContext): Understood {
+  // Un titre ne se traduit pas : la préparation d'un live se lit sur la phrase d'origine.
+  const planned = asWritten(raw, ctx) ?? directly(raw, ctx)
+  if (planned) return planned
   const first = understand(toFrench(raw), ctx)
   if (first.asks.length || first.note) return first
   return understand(toFrench(raw, false), ctx)
 }
 
 const english = language === 'en'
-export const grasp = english ? understandEnglish : understand
-export const speaksOfApps = english ? (raw: string) => wantsApps(toFrench(raw)) : wantsApps
+/** Une ou plusieurs demandes dans la même phrase. */
+export const grasp = (raw: string, ctx: AskContext) => (english ? chain(raw, ctx, understandEnglish, toFrench) : chain(raw, ctx, understand))
+export const speaksOfApps = english ? (raw: string) => wantsApps(raw) || wantsApps(toFrench(raw)) : wantsApps
 export const speaksOfSound = english ? (raw: string) => wantsSound(toFrench(raw)) : wantsSound

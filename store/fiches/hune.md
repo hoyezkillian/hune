@@ -8,9 +8,14 @@ Catégorie : Utilitaires et outils. Prix : gratuit. Confidentialité : <https://
 
 **Description**
 
-Hune marche seul. Certaines fonctions, facultatives, utilisent un logiciel ou un service que tu as déjà : OBS Studio, Steam, Twitch, YouTube, TikTok, Discord, l'appli ntfy, ou une IA de ton choix. Les outils vidéo (FFmpeg, yt-dlp, whisper.cpp) sont téléchargés depuis leur page officielle quand tu t'en sers.
+Hune marche seul. Certaines fonctions, facultatives, utilisent un logiciel ou un service que tu as déjà : OBS Studio, Steam, Twitch, YouTube, TikTok, Discord, l'appli ntfy, ou une IA de ton choix. Les outils vidéo (FFmpeg, yt-dlp, whisper.cpp) et l'outil qui comprend ta voix (sherpa-onnx) sont téléchargés depuis leur page officielle quand tu t'en sers.
 
 Hune réunit ce qu'on fait d'habitude avec dix logiciels et vingt onglets.
+
+DEMANDE, HUNE LE FAIT
+- Écris à l'Assistant, ou parle-lui au micro : « range tout », « prépare mon live », « il me reste combien de place ? ».
+- Ce qui ferme ou supprime attend toujours ton accord.
+- Demande un rappel : Hune te prévient à l'heure, même en jeu.
 
 TON ORDINATEUR
 - Comprends pourquoi ton PC rame, et fais de la place.
@@ -24,6 +29,7 @@ JEUX ET VIDÉOS
 - Trouve à quoi jouer ce soir selon le temps que tu as.
 - Règle le son et lis ton chat par-dessus ton jeu.
 - Pilote OBS et prépare ton live sans changer de fenêtre.
+- Décore tes scènes et compose un panneau de défi pour tes viewers.
 - Découpe tes rediffusions, ajoute textes et sous-titres, exporte en vertical.
 
 Tape ce que tu veux faire avec Ctrl+K, Hune t'y emmène. En français et en anglais, en clair ou en sombre.
@@ -44,9 +50,14 @@ Pour retirer Hune : Paramètres de Windows, Applications, Hune, Désinstaller.
 
 **Description**
 
-Hune works on its own. Some optional features use software or a service you already have: OBS Studio, Steam, Twitch, YouTube, TikTok, Discord, the ntfy app, or an AI of your choice. The video tools (FFmpeg, yt-dlp, whisper.cpp) are downloaded from their official page when you use them.
+Hune works on its own. Some optional features use software or a service you already have: OBS Studio, Steam, Twitch, YouTube, TikTok, Discord, the ntfy app, or an AI of your choice. The video tools (FFmpeg, yt-dlp, whisper.cpp) and the tool that understands your voice (sherpa-onnx) are downloaded from their official page when you use them.
 
 Hune brings together what usually takes ten programs and twenty tabs.
+
+ASK, AND HUNE DOES IT
+- Write to the Assistant, or talk to it: "tidy everything", "get my stream ready", "how much space do I have left?".
+- Anything that closes or deletes always waits for your OK.
+- Ask for a reminder: Hune tells you on time, even in a game.
 
 YOUR COMPUTER
 - Find out why your PC is slow, and free up space.
@@ -60,6 +71,7 @@ GAMES AND VIDEOS
 - Find what to play tonight based on the time you have.
 - Set the sound and read your chat on top of your game.
 - Control OBS and get your stream ready without switching windows.
+- Decorate your scenes and build a challenge panel for your viewers.
 - Cut your past streams, add text and subtitles, export in vertical.
 
 Press Ctrl+K and type what you want to do: Hune takes you there. In English and French, light or dark.
@@ -86,4 +98,4 @@ To remove Hune: Windows Settings, Apps, Hune, Uninstall.
 
 **Notes pour l'équipe de vérification** (à coller) :
 
-> No account is needed. Hune opens a small window: choose "App" to open the dashboard in its own window, or "Browser". All pages can be explored without connecting any service. Twitch, Steam, YouTube, TikTok, Discord, phone alerts and AI are optional and off by default. Closing the window leaves an icon near the clock; right-click it and choose "Quit" to exit. FFmpeg, yt-dlp, Deno and whisper.cpp are downloaded on demand from their official release pages, checked against their SHA-256 hash, and only used for the video features described in the listing. "Start with Windows" is off by default and uses the packaged startup task.
+> No account is needed. Hune opens a small window: choose "App" to open the dashboard in its own window, or "Browser". All pages can be explored without connecting any service. Twitch, Steam, YouTube, TikTok, Discord, phone alerts and AI are optional and off by default. Closing the window leaves an icon near the clock; right-click it and choose "Quit" to exit. FFmpeg, yt-dlp, Deno, whisper.cpp and sherpa-onnx are downloaded on demand from their official release pages, checked against a published hash, and only used for the video and voice features described in the listing. The microphone is off by default, opens only when the user presses the button or shortcut, and speech is processed on the PC. The webcam capability is only used to show the OBS virtual camera as a preview, after the user agrees. "Start with Windows" is off by default and uses the packaged startup task.

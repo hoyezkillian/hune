@@ -3,6 +3,18 @@
 
 export type Status = 'ok' | 'warning' | 'critical'
 
+/** Un rappel à venir. repeat : '' une seule fois, 'day' tous les jours, 'week' toutes les semaines */
+export interface Reminder { id: string; text: string; at: string; repeat: '' | 'day' | 'week' }
+/** Un rappel qui a sonné et attend une réponse */
+export interface RungReminder { id: string; text: string; at: string; rangAt: string }
+export interface Reminders { reminders: Reminder[]; rung: RungReminder[] }
+
+/** Une petite notification envoyée par Hune (agent/internal/notices) */
+export interface Notice { id: number; kind: 'reminder' | 'alert' | 'task'; tone?: 'warning' | 'critical'; title: string; text?: string; route?: string; anchor?: string; ref?: string; at: string }
+export interface NoticeFeed { last: number; notices: Notice[]; pinned: Notice[] }
+/** Notifications hors de Hune. available : sur un PC Windows */
+export interface NoticeSettings { windows: boolean; game: boolean; sound: boolean }
+
 export interface Machine {
   id: string
   name: string
@@ -10,6 +22,19 @@ export interface Machine {
   ip: string
   online: boolean
   uptimeSeconds: number
+  /** Ton serveur, lu à distance ; absent pour ce PC */
+  server?: { failed: string[]; reboot: boolean }
+}
+
+/** Le serveur relié (GET /api/server) */
+export interface ServerState {
+  linked: boolean
+  enabled: boolean
+  address: string
+  user: string
+  name: string
+  status: 'off' | 'connecting' | 'online' | 'offline'
+  error: string
 }
 
 export interface Metrics {
@@ -23,6 +48,8 @@ export interface Metrics {
   ramHistory: number[]
   /** % par cœur logique */
   cpuPerCore: number[]
+  /** °C, approchée ; null : ce PC ne la donne pas */
+  cpuTemp: number | null
   swapUsedGb: number
   swapTotalGb: number
   processes: number
@@ -219,6 +246,8 @@ export interface UpdateInfo {
   /** version du Microsoft Store, qui la met à jour lui-même */
   store: boolean
   notesUrl: string
+  /** Ce qu'apporte `latest`, dans les deux langues */
+  news: { fr: string[]; en: string[] }
   error: string
 }
 
@@ -428,11 +457,14 @@ export interface Tutorial { id: string; appId: number; question: string; content
 export interface SearchResult { query: string; game: string; notes: ResearchSource[]; youtube: ResearchSource[]; guides: ResearchSource[]; links: { youtube: string; guides?: string }; warnings: string[] }
 export interface Achievement { apiName: string; name: string; description: string; achieved: boolean; unlockedAt: string | null; iconUrl: string }
 /** '' = automatique (Ollama s'il tourne sur ce PC), 'off' = aucune IA */
-export type AiKind = '' | 'anthropic' | 'claude-code' | 'mistral' | 'groq' | 'openai' | 'off'
+export type AiKind = '' | 'anthropic' | 'claude-code' | 'openrouter' | 'groq' | 'mistral' | 'openai' | 'off'
 /** Claude Code de ce PC, visible seulement si HUNE_CLAUDE_CODE=1 (usage personnel) */
 export interface ClaudeCodeStatus { allowed: boolean; installed: boolean; loggedIn: boolean; auth: string }
 export interface OllamaStatus { running: boolean; models: string[]; model: string; pulling: string; progress: number; error: string }
 export interface GamingSettings { steamKey: boolean; steamId: string; youtubeKey: boolean; aiKind: AiKind; aiBaseUrl: string; aiModel: string; aiKeySet: boolean; aiReady: boolean; aiModelUsed: string; ollama: OllamaStatus; claudeCode: ClaudeCodeStatus }
+
+/** Un message de la discussion avec l'IA (agent/internal/ask/chat.go) */
+export interface ChatTurn { mine: boolean; text: string }
 
 /** Partie détectée toute seule (agent/internal/gaming/sessions.go) */
 export interface GameSession {
@@ -580,6 +612,8 @@ export interface LiveOverview {
   heavy: HeavyApp[]
   checks: { level: Status; text: string }[]
   settings: LiveSettings
+  /** Part avec l'annonce Discord du prochain live : Twitch n'a pas de description */
+  description: string
   discordError: string
   reports: LiveReport[]
 }
@@ -783,8 +817,34 @@ export interface CareDiagnosis { at: string; level: Status; headline: string; fi
 
 // ── Scènes OBS (agent/internal/live/scenes.go) ──
 export interface ObsRect { x: number; y: number; w: number; h: number }
-export type ObsKind = 'screen' | 'game' | 'window' | 'webcam' | 'text' | 'image' | 'web' | 'color' | 'media' | 'audio' | 'scene' | 'group' | 'other'
-export interface ObsItem { id: number; name: string; kind: ObsKind; visible: boolean; rect: ObsRect | null; ratio: number; shared: string[] }
+export type ObsKind = 'screen' | 'game' | 'window' | 'webcam' | 'chat' | 'challenge' | 'text' | 'image' | 'web' | 'color' | 'media' | 'audio' | 'scene' | 'group' | 'other'
+/** Ce qui est coupé sur chaque bord, en fractions de l'image d'origine */
+export interface ObsCrop { l: number; t: number; r: number; b: number }
+/** Le chat Twitch posé dans une scène, vu par les viewers */
+export interface ObsChatLook {
+  background: string; opacity: number; size: number; fade: number; commands: boolean
+  /** Une bulle par message ; names : couleur de l'étiquette du pseudo, vide = sans */
+  bubbles: boolean; names: string
+  /** Contour et coins, en % de la taille du texte */
+  border: number; color: string; radius: number
+  /** Les anciens messages s'effacent vers le haut */
+  top: boolean
+}
+/** Contour (en millièmes), coins et fondu (en %) mesurés sur le petit côté de l'image */
+export interface ObsDecor { border: number; color: string; radius: number; fade: number; opacity: number }
+/** Ce qui retire le vrai fond d'une webcam ; none : c'est déjà fait ailleurs */
+export type ObsCut = 'nvidia' | 'ai' | 'green' | 'none'
+/** Une photo derrière la webcam. color et tolerance servent au fond vert. */
+export interface ObsBehind { method: ObsCut; color: 'green' | 'blue'; tolerance: number }
+export interface ObsItem {
+  id: number; name: string; kind: ObsKind; visible: boolean; rect: ObsRect | null; ratio: number; shared: string[]
+  crop: ObsCrop; stretched: boolean; chat: ObsChatLook | null
+  /** null si OBS ne peut pas habiller cet élément */
+  decor: ObsDecor | null
+  behind: ObsBehind | null
+}
+/** Une place, avec ce qui va avec : bords coupés, image étirée, taille du texte du chat */
+export interface ObsPlace { rect: ObsRect; crop?: ObsCrop; stretch?: boolean; chat?: ObsChatLook }
 export interface ObsScene { name: string; items: ObsItem[] }
 export interface ObsSound { name: string; kind: 'mic' | 'desktop' | 'media'; muted: boolean; volume: number }
 export interface ObsState {
@@ -805,15 +865,64 @@ export interface ObsState {
   transition: string
   transitions: string[]
   kinds: ObsKind[]
+  /** Façons de retirer le fond d'une webcam avec cet OBS */
+  cuts: ObsCut[]
+  /** Scènes marquées d'une étoile : connues même quand OBS est fermé */
+  favorites: string[]
 }
 export interface ObsChoice { value: string | number; label: string; detail: string; current: boolean; screen: ObsRect | null }
 export interface ObsSource { kind: ObsKind | 'mic' | 'desktop' | ''; choices: ObsChoice[]; text: string; color: string; url: string }
 /** Ce qui change sur un élément d'une scène (absent = inchangé) */
-export interface ObsItemChange { visible?: boolean; rect?: ObsRect; move?: 1 | -1; choice?: string | number; text?: string; color?: string; url?: string }
+export interface ObsItemChange { visible?: boolean; rect?: ObsRect; move?: 1 | -1; choice?: string | number; text?: string; color?: string; url?: string; crop?: ObsCrop; stretch?: boolean; chat?: ObsChatLook; decor?: ObsDecor; behind?: ObsBehind & { image?: string; off?: boolean } }
+
+// ── Défi montré aux viewers (agent/internal/challenge) ──
+
+export interface ChallengeGame { id: string; name: string; appId: number; image: string; done: number; total: number }
+/** goal : 0 = sans objectif ; keep : garde sa valeur à la tentative suivante */
+export interface ChallengeCounter { id: string; name: string; value: number; goal: number; keep: boolean }
+export type ChallengeBlockKind = 'title' | 'text' | 'game' | 'cover' | 'boss' | 'total' | 'done' | 'last' | 'games' | 'bar' | 'attempt' | 'counter' | 'versus' | 'ratio' | 'clock' | 'hour' | 'image'
+export interface ChallengeBlock {
+  id: string; kind: ChallengeBlockKind
+  /** Le texte, ou le nom sous un nombre ; « - » : aucun nom */
+  text: string
+  counter: string; versus: string
+  /** En %, quand Hune range les blocs */
+  size: number
+  /** '' : lisible sur le fond ; accent ; #rrggbb */
+  color: string
+  align: '' | 'left' | 'right'
+  plate: boolean; hidden: boolean; image: string; ratio: number
+  /** Sa place en fractions du panneau, quand on place à la main */
+  at: ObsRect | null
+}
+export type ChallengeFont = 'serif' | 'sans' | 'montserrat' | 'poppins' | 'bebas' | 'anton' | 'bangers' | 'marker' | 'pacifico' | 'mono'
+/** free : blocs placés à la main ; sinon, Hune les range */
+export interface ChallengeLook { background: string; opacity: number; accent: string; font: ChallengeFont; border: number; radius: number; free: boolean }
+export interface Challenge {
+  blocks: ChallengeBlock[]; counters: ChallengeCounter[]
+  /** Ce qu'on bat dans chaque jeu ; vide = « boss » */
+  unit: string
+  games: ChallengeGame[]; current: string; last: string; attempt: number; look: ChallengeLook
+  /** Le fond importé ; id vide = aucun */
+  picture: { id: string; ratio: number }
+  elapsedMs: number; running: boolean
+  /** Le jeu lancé en ce moment, s'il est connu */
+  playing: string
+}
+export type ChallengePatch = Partial<Pick<Challenge, 'blocks' | 'counters' | 'unit' | 'games' | 'current' | 'last' | 'look'>>
+/** boss, attempt, attempt-fix, clock, clock-reset, ou l'identifiant d'un compteur */
+export type ChallengePress = string
 
 // ── Raccourcis clavier et Stream Deck ─────────────────────
 
 // ── Panneau par-dessus le jeu (agent/internal/panel et mixer) ──
+
+export type PanelLook = 'dark' | 'light' | 'hune'
+export type PanelStat = 'fps' | 'cpu' | 'gpu' | 'ram'
+/** Place du chat autour de la caméra ; split : chacun sa fenêtre */
+export type PanelLayout = 'below' | 'above' | 'right' | 'left' | 'split'
+/** Couleurs de Hune, données au panneau : il a son propre navigateur, qui ne voit pas hune-prefs */
+export interface PanelTheme { mode: 'dark' | 'light'; palette: string; glow: string; tint: [string, string] }
 
 export interface PanelSettings {
   /** Une version discrète reste affichée quand on referme le panneau */
@@ -821,20 +930,36 @@ export interface PanelSettings {
   keepChat: boolean
   /** Absent des captures d'écran, donc du live */
   hidden: boolean
+  look: PanelLook
+  theme: PanelTheme
+  /** En %, pour toute la fenêtre */
+  opacity: number
+  stats: PanelStat[]
+  /** Montrer la caméra d'OBS ; camName : '' la première, LIVE_SCENE ce que voient les spectateurs */
+  cam: boolean
+  camName: string
+  layout: PanelLayout
+  /** Part du chat à côté de la caméra, de 0,2 à 0,8 */
+  share: number
 }
+/** Ce qu'on envoie pour changer un réglage ; reset : places et tailles d'origine */
+export type PanelChange = Partial<PanelSettings> & { reset?: boolean }
 
 export interface PanelOverview {
   available: boolean
-  state: 'open' | 'kept' | 'closed'
+  state: 'open' | 'kept' | 'arrange' | 'voice' | 'closed'
   /** Le jeu s'est réduit en ouvrant le panneau (plein écran exclusif) */
   minimized: boolean
   error: string
+  /** La raison exacte de l'erreur */
+  detail: string
   settings: PanelSettings
 }
 
-/** En %, sauf gpuTemp (°C) et fps ; null : inconnu */
+/** En %, sauf cpuTemp et gpuTemp (°C) et fps ; null : inconnu */
 export interface PanelStats {
   cpu: number
+  cpuTemp: number | null
   ram: number
   gpu: number | null
   gpuTemp: number | null
@@ -851,7 +976,7 @@ export interface PanelSound {
 
 export interface PanelNow { stats: PanelStats; sound: PanelSound | null }
 
-export type ShortcutGroup = 'panel' | 'scene' | 'sound' | 'live' | 'mode' | 'tool'
+export type ShortcutGroup = 'panel' | 'scene' | 'sound' | 'live' | 'challenge' | 'mode' | 'tool'
 
 export interface ShortcutAction {
   id: string
@@ -875,6 +1000,39 @@ export interface ShortcutsOverview {
   last: { at: string; label: string; text: string; ok: boolean } | null
   deck: { app: boolean; connected: boolean; outdated: boolean }
 }
+
+// ── Parler à l'Assistant (agent/internal/voice) ──
+
+export interface VoiceState {
+  /** Change à chaque nouveauté */
+  v: number
+  /** Hune est ouvert sur ce PC Windows */
+  available: boolean
+  /** Activé et installé : prêt à écouter */
+  on: boolean
+  phase: 'idle' | 'installing' | 'listening' | 'writing'
+  /** Activé, mais il manque ce qu'il faut pour écrire */
+  missing: boolean
+  /** De l'installation, de 0 à 1 */
+  progress: number
+  /** Force de la voix, de 0 à 1 */
+  level: number
+  id: number
+  /** La fenêtre qui aura la phrase */
+  target: string
+  ready: boolean
+  /** Ce qui est déjà écrit pendant qu'on parle */
+  partial: string
+  /** La voix la plus forte de l'écoute, de 0 à 1 */
+  peak: number
+  /** Trop fort : le son est coupé en haut */
+  clipped: boolean
+  /** Millisecondes entre le dernier mot et la phrase écrite */
+  took: number
+  error: string
+}
+export interface VoiceSettings { on: boolean; /** '' : celui de Windows */ device: string; sound: boolean }
+export interface VoiceOverview { state: VoiceState; settings: VoiceSettings; devices: string[] }
 
 // ── Sauvegarder et retrouver ses réglages (agent/internal/transfer) ──
 

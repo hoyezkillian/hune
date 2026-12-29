@@ -7,15 +7,19 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
 	"unsafe"
 
+	"github.com/go-ole/go-ole"
+	"github.com/go-ole/go-ole/oleutil"
 	"github.com/shirou/gopsutil/v4/process"
 	"golang.org/x/sys/windows"
 
@@ -49,10 +53,114 @@ func newDesktop(openURL func(string) error) desktop {
 }
 
 // Apps demande à Windows le contenu du menu Démarrer : logiciels classiques et applis du
-// Microsoft Store, avec l'identifiant qui permet de les lancer.
+// Microsoft Store, avec l'identifiant qui permet de les lancer. Lecture directe d'abord ;
+// PowerShell, bien plus lent à démarrer, seulement si elle ne donne rien.
 func (w *win) Apps(ctx context.Context) ([]App, error) {
-	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	defer cancel()
+	direct, cancel := context.WithTimeout(ctx, 30*time.Second)
+	apps, err := shellApps(direct)
+	cancel()
+	if err == nil && len(apps) > 0 {
+		return apps, nil
+	}
+	log.Printf("modes : lecture directe du menu Démarrer : %d applis, %v", len(apps), err)
+	return powershellApps(ctx)
+}
+
+// shellApps lit le dossier « Applications » de l'Explorateur (shell:AppsFolder), comme le fait
+// Get-StartApps. Si Windows ne répond pas, on n'attend pas plus que ctx.
+func shellApps(ctx context.Context) ([]App, error) {
+	type answer struct {
+		apps []App
+		err  error
+	}
+	done := make(chan answer, 1)
+	go func() {
+		// Thread réservé à cette lecture, jamais rendu : Go le détruit à la fin, et le réglage
+		// de COM (l'interface d'objets de Windows) ne gêne personne d'autre.
+		runtime.LockOSThread()
+		apps, err := readAppsFolder()
+		done <- answer{apps, err}
+	}()
+	select {
+	case a := <-done:
+		return a.apps, a.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func readAppsFolder() ([]App, error) {
+	if err := ole.CoInitializeEx(0, ole.COINIT_APARTMENTTHREADED); err != nil {
+		return nil, err
+	}
+	defer ole.CoUninitialize()
+	unknown, err := oleutil.CreateObject("Shell.Application")
+	if err != nil {
+		return nil, err
+	}
+	defer unknown.Release()
+	shell, err := unknown.QueryInterface(ole.IID_IDispatch)
+	if err != nil {
+		return nil, err
+	}
+	defer shell.Release()
+	folder, err := oleutil.CallMethod(shell, "NameSpace", "shell:AppsFolder")
+	if err != nil {
+		return nil, err
+	}
+	defer folder.Clear()
+	if folder.ToIDispatch() == nil {
+		return nil, errors.New("dossier des applis introuvable")
+	}
+	items, err := oleutil.CallMethod(folder.ToIDispatch(), "Items")
+	if err != nil {
+		return nil, err
+	}
+	defer items.Clear()
+	if items.ToIDispatch() == nil {
+		return nil, errors.New("dossier des applis vide")
+	}
+	count, err := oleutil.GetProperty(items.ToIDispatch(), "Count")
+	if err != nil {
+		return nil, err
+	}
+	var apps []App
+	for i := range int32(count.Val) {
+		if a, err := appAt(items.ToIDispatch(), i); err == nil { // une entrée abîmée ne cache pas les autres
+			apps = append(apps, a)
+		}
+	}
+	return apps, nil
+}
+
+func appAt(items *ole.IDispatch, i int32) (App, error) {
+	v, err := oleutil.CallMethod(items, "Item", i)
+	if err != nil {
+		return App{}, err
+	}
+	defer v.Clear()
+	item := v.ToIDispatch()
+	if item == nil {
+		return App{}, errors.New("entrée vide")
+	}
+	name, err := text(item, "Name")
+	if err != nil {
+		return App{}, err
+	}
+	id, err := text(item, "Path")
+	return App{ID: id, Name: name}, err
+}
+
+func text(item *ole.IDispatch, property string) (string, error) {
+	v, err := oleutil.GetProperty(item, property)
+	if err != nil {
+		return "", err
+	}
+	defer v.Clear()
+	return v.ToString(), nil
+}
+
+func powershellApps(ctx context.Context) ([]App, error) {
 	cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
 		"[Console]::OutputEncoding=[Text.Encoding]::UTF8; ConvertTo-Json -Compress @(Get-StartApps | Select-Object Name,AppID)")
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}

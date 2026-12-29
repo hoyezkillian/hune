@@ -4,7 +4,9 @@ import { Help } from '../../components/Help'
 import { Card, PageHero } from '../../components/ui'
 import { getAlertSettings, isLive, useGaming, useSecurity, useSystem, useTwitch } from '../../core/api'
 import { isStore } from '../../core/edition'
+import { mark } from '../../core/format'
 import { goTo } from '../../core/goto'
+import { AISettingsCard } from '../gaming/AISettingsCard'
 import { GamingSettingsCard } from '../gaming/GamingSettingsCard'
 import { PhoneCard } from '../phone/PhoneCard'
 import { AlertsCard } from '../security/AlertsCard'
@@ -66,7 +68,7 @@ export function SetupPage() {
       <PageHero
         title="Premier lancement"
         intro="Quelques minutes pour un Hune à ta mesure. Tout est facultatif."
-        aside={<span className="pill">{p.done} / {p.total} réglées</span>}
+        aside={<span className="pill">{p.done} / {p.total} réglée{mark(p.done)}</span>}
       />
 
       <div className="setup">
@@ -112,10 +114,15 @@ function StepContent({ step, status, twitch, gaming }: {
       return (
         <Card title="Ce que fait Hune">
           <ul className="setup-list">
+            <li><b>Assistant</b> : fait ce que tu lui demandes, à l’écrit ou au micro, et te rappelle tout à l’heure dite.</li>
+            <li><b>Tout ranger</b> : ferme ce qui traîne, et le rouvre quand tu veux.</li>
+            <li><b>Mon PC</b> : trouve ce qui le ralentit et fait de la place.</li>
             <li><b>HUNE Security</b> : repère les arnaques et les risques sur ton PC.</li>
-            <li><b>HUNE Network</b> : montre ce qui le fatigue et met tes dossiers à l’abri.</li>
-            <li><b>HUNE Studio</b> : toute ta régie Twitch sur un seul écran.</li>
-            <li><b>HUNE Gaming</b> : trouve le bon jeu pour ce soir et t’aide quand tu bloques.</li>
+            <li><b>HUNE Network</b> : montre ce qui le fatigue, à côté de ton serveur si tu en as un, et met tes dossiers à l’abri.</li>
+            <li><b>Modes</b> : prépare ton PC en un clic, pour jouer ou travailler.</li>
+            <li><b>Outils</b> : allège, convertit et assemble tes fichiers.</li>
+            <li><b>HUNE Gaming</b> : trouve le bon jeu pour ce soir, t’aide quand tu bloques et s’affiche par-dessus ta partie.</li>
+            <li><b>HUNE Studio</b> : toute ta régie Twitch sur un seul écran : scènes OBS, chat en bulles, contour de ta caméra, photo derrière toi (avec un fond vert ou un ajout gratuit d’OBS), panneau de défi à composer.</li>
             <li><b>HUNE Editor</b> : transforme tes lives en vidéos pour YouTube et TikTok.</li>
           </ul>
           <p><button type="button" className="button button-sm" onClick={() => showGuide({ view: 'ask' })}>Faire la visite guidée</button></p>
@@ -143,7 +150,7 @@ function StepContent({ step, status, twitch, gaming }: {
         <>
           <Explain>Un message sur ton téléphone si ton PC a un problème : connexion suspecte, disque plein, sauvegarde ratée.</Explain>
           <PhoneCard />
-          <AlertsCard />
+          <AlertsCard discordOnly />
         </>
       )
     case 'twitch':
@@ -159,13 +166,14 @@ function StepContent({ step, status, twitch, gaming }: {
               : <>Steam est introuvable sur ce PC. Tu peux relier ton compte ci-dessous.</>}{' '}
             Le reste est un bonus. L’IA, elle, écrit tes tutos. <Help term="localAi" />
           </Explain>
+          <AISettingsCard s={gaming.data.settings} onSaved={gaming.reload} />
           <GamingSettingsCard s={gaming.data.settings} onSaved={gaming.reload} />
         </>
       )
     case 'done':
       return (
         <Card title="Tout est en place">
-          <p>Tu peux revenir ici quand tu veux : « Premier lancement », en bas du menu.</p>
+          <p>Tu peux revenir ici quand tu veux : « Premier lancement », dans la barre du haut.</p>
           <p className="muted small">Hune continue de veiller tant que son icône est présente près de l’horloge.</p>
         </Card>
       )

@@ -8,6 +8,7 @@ let state: ShortcutsOverview = {
   keyboard: true,
   actions: [
     action('panel', 'toggle', 'Panneau Hune'),
+    { ...action('panel', '', 'Parler à Hune', '', { mic: true }), id: 'voice:toggle' },
     action('scene', 'Ça commence', 'Ça commence', 'Ctrl+Shift+1'),
     action('scene', 'En jeu', 'En jeu', 'Ctrl+Shift+2', { on: true }),
     action('scene', 'Mon écran', 'Mon écran'),
@@ -18,6 +19,8 @@ let state: ShortcutsOverview = {
     action('live', 'stream', 'Live'),
     action('live', 'record', 'Enregistrement'),
     action('live', 'replay', 'Garder le moment', 'F9'),
+    action('challenge', 'boss', 'Défi : un de plus'),
+    action('challenge', 'death', 'Défi : Morts'),
     action('mode', 'game', 'Mode Jeu'),
     action('mode', 'work', 'Mode Travail'),
     action('tool', 'capture', 'Capturer tout l’écran'),

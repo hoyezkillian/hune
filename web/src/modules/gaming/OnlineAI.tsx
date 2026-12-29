@@ -1,25 +1,30 @@
 import { HowTo } from '../../components/Help'
 import type { AiKind, ClaudeCodeStatus } from '../../core/types'
-import { freeAIs, isFreeAI, recipient, type FreeAI } from './aiPrivacy'
+import { onlineAIs, isOnlineAI, recipient, type OnlineAI } from './aiPrivacy'
 
-/** Choix d'une IA en ligne gratuite, avec les étapes pour obtenir sa clé. */
-export function FreeAIChoice({ kind, onPick }: { kind: FreeAI; onPick: (k: FreeAI) => void }) {
-  const ai = freeAIs[kind]
+/** Choix d'une IA en ligne, avec les étapes pour obtenir sa clé. */
+export function OnlineAIChoice({ kind, choices, onPick }: { kind: OnlineAI; choices: OnlineAI[]; onPick: (k: OnlineAI) => void }) {
+  const ai = onlineAIs[kind]
   return (
     <>
-      <div className="segmented" role="group" aria-label="IA gratuite">
-        {(Object.keys(freeAIs) as FreeAI[]).map((k) => (
-          <button key={k} type="button" className={kind === k ? 'is-active' : ''} aria-pressed={kind === k} onClick={() => onPick(k)}>{freeAIs[k].name}</button>
-        ))}
-      </div>
-      <p className="muted small">{ai.pitch}</p>
-      <HowTo title="Où trouver ma clé ?">
-        <ol>
-          <li>Ouvre <a href={ai.keyUrl} target="_blank" rel="noopener noreferrer">{ai.keySite}</a> et crée un compte.</li>
-          <li>Crée une nouvelle clé et nomme-la <b>Hune</b>.</li>
-          <li>Copie-la tout de suite : elle ne s’affiche qu’une fois.</li>
-        </ol>
-      </HowTo>
+      {choices.length > 1 && (
+        <div className="segmented" role="group" aria-label="IA en ligne">
+          {choices.map((k) => (
+            <button key={k} type="button" className={kind === k ? 'is-active' : ''} aria-pressed={kind === k} onClick={() => onPick(k)}>{onlineAIs[k].name}</button>
+          ))}
+        </div>
+      )}
+      <p className="muted small">{kind === 'openrouter' && <><b>OpenRouter</b> · </>}{ai.pitch}</p>
+      <p className="muted small">Ton PC a une bonne carte graphique ? Choisis plutôt « Automatique » : gratuite, sans clé et sans limite.</p>
+      {kind === 'openrouter' && (
+        <HowTo title="Où trouver ma clé ?">
+          <ol>
+            <li>Ouvre <a href={ai.keyUrl} target="_blank" rel="noopener noreferrer">{ai.keySite}</a> et crée un compte.</li>
+            <li>Crée une nouvelle clé et nomme-la <b>Hune</b>.</li>
+            <li>Copie-la tout de suite : elle ne s’affiche qu’une fois.</li>
+          </ol>
+        </HowTo>
+      )}
     </>
   )
 }
@@ -49,9 +54,10 @@ export function AIPrivacy({ kind, baseUrl }: { kind: AiKind; baseUrl: string }) 
         <li>Quand tu demandes un tuto : ta question, le jeu, ton temps de jeu, tes notes et objectifs sur ce jeu, et les sources cochées.</li>
         <li>Chaque matin, pour le brief : ton pseudo ou le nom du PC, l’état du PC, des sauvegardes et de la sécurité, tes lives et tes parties.</li>
         <li>Dans la recherche Ctrl+K, seulement si tu choisis « Demander à l’IA » : la phrase tapée et la liste de ce que Hune sait faire, la même pour tous.</li>
+        <li>Dans l’Assistant, après ton accord : les questions auxquelles Hune ne sait pas répondre seul, les réponses de l’IA, et cette même liste.</li>
       </ul>
       <p className="muted">Jamais tes fichiers, tes mots de passe, une adresse IP ou les messages du vérificateur d’arnaque.</p>
-      {isFreeAI(kind) && <p className="muted">{freeAIs[kind].data}</p>}
+      {isOnlineAI(kind) && <p className="muted">{onlineAIs[kind].data}</p>}
       {kind === 'claude-code' && <p className="muted">Ton réglage de confidentialité se trouve dans ton compte Claude.</p>}
     </div>
   )
