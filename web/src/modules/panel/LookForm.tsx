@@ -31,6 +31,7 @@ export function LookForm({ settings: s, onSettings }: { settings: PanelSettings;
       <fieldset>
         <legend>Pour ton live</legend>
         <div className="look-checks">
+          <label className="check small" title="Seulement quand tu es en live"><input type="checkbox" checked={s.viewers} onChange={() => save({ viewers: !s.viewers })} />Nombre de spectateurs</label>
           <label className="check small"><input type="checkbox" checked={s.keepChat} onChange={() => save({ keepChat: !s.keepChat })} />Chat Twitch</label>
           <label className="check small"><input type="checkbox" checked={s.cam} onChange={() => save({ cam: !s.cam })} />Ma caméra</label>
           {s.cam && <CameraChoice value={s.camName} save={(camName) => save({ camName })} />}

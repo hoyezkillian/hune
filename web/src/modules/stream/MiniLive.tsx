@@ -9,6 +9,8 @@ import { clampChat, clampWidth, cornerByKey, nearestCorner, setMini, useChatSeen
 import { IconChat, IconCross, IconExpand } from './sceneIcons'
 import { ScenePicture } from './SceneStage'
 import { useObsVideo } from './useObsVideo'
+import { useViewers } from './useViewers'
+import { LiveViewers, Viewers } from './Viewers'
 
 export function MiniLive() {
   const { on, chat } = useMini()
@@ -28,12 +30,13 @@ function WithVideo({ chat }: { chat: boolean }) {
 /** L'image de la scène affichée et son étiquette */
 function Picture({ obs }: { obs: ObsState }) {
   const video = useObsVideo(obs.video, obs.streaming)
+  const viewers = useViewers()
   const scene = obs.scenes.find((s) => s.name === obs.current)
   if (!scene) return null
   return (
     <>
       <ScenePicture key={scene.name} scene={scene} streaming={obs.streaming} video={video} />
-      <span className="scene-badge">{obs.streaming && <span className="status-dot" aria-hidden />}{obs.streaming ? 'en direct' : 'hors live'}<span className="mini-scene">{scene.name}</span></span>
+      <span className="scene-badge">{obs.streaming && <span className="status-dot" aria-hidden />}{!obs.streaming ? 'hors live' : viewers === null ? 'en direct' : <Viewers count={viewers} dot={false} />}<span className="mini-scene">{scene.name}</span></span>
     </>
   )
 }
@@ -150,7 +153,8 @@ function Window({ obs, chat }: { obs: ObsState | null; chat: boolean }) {
         <div className="mini-chat" style={{ height: chatHeight }}>
           <header title={`${hint}, clique pour ouvrir le chat en grand`} onPointerDown={(e) => drag(e, openChat)}>
             <b>Chat</b>
-            <span>
+            {!obs?.streaming && <LiveViewers />}
+            <span className="mini-buttons">
               <button type="button" title="Ouvrir le chat en grand" aria-label="Ouvrir le chat en grand (flèches : changer de coin, + et - : changer la taille)" onPointerDown={(e) => e.stopPropagation()} onClick={openChat}><IconExpand /></button>
               <button type="button" title="Fermer le chat" aria-label="Fermer le chat" onPointerDown={(e) => e.stopPropagation()} onClick={() => setMini({ chat: false })}><IconCross /></button>
             </span>

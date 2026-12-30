@@ -13,6 +13,7 @@ import { PlanningCard } from './PlanningCard'
 import { ScenesPanel } from './ScenesPanel'
 import { ShortcutsPanel } from './ShortcutsPanel'
 import { TwitchSetup } from './TwitchSetup'
+import { Viewers } from './Viewers'
 
 const hours = (s: number) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${String(Math.round((s % 3600) / 60)).padStart(2, '0')}` : `${Math.round(s / 60)} min`)
 const date = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
@@ -43,7 +44,7 @@ function MediaList({ items, kind }: { items: (TwitchVideo | TwitchClip)[]; kind:
 }
 
 export function StreamPage() {
-  const { data: tw, error, reload } = useTwitch()
+  const { data: tw, error, reload } = useTwitch(10_000)
   const [showSettings, setShowSettings] = useState(false)
 
   if (!tw) {
@@ -67,7 +68,7 @@ export function StreamPage() {
         who={tw.user ? tw.user.displayName : undefined}
         aside={
           <>
-            {live ? <span className="pill"><span className="status-dot" aria-hidden />en direct · {live.viewerCount}</span> : tw.configured && <span className="pill">hors ligne</span>}
+            {live ? <span className="pill"><span className="status-dot" aria-hidden /><span>en direct · <Viewers count={live.viewerCount} dot={false} /></span></span> : tw.configured && <span className="pill">hors ligne</span>}
             {!isLive && <DemoBadge />}
             {isLive && tw.configured && <button type="button" className="button button-sm" data-opens="twitch-setup" onClick={() => setShowSettings((s) => !s)}>Réglages</button>}
           </>
@@ -114,7 +115,7 @@ export function StreamPage() {
                     <Thumb src={live.thumbnailUrl} label="● live" />
                     <div>
                       <p className="live-title"><span className="status-dot" aria-hidden /><b>{live.title}</b></p>
-                      <p className="muted small">{live.gameName} · {live.viewerCount} spectateurs · lancé {timeAgo(live.startedAt)}</p>
+                      <p className="muted small">{live.gameName} · <Viewers count={live.viewerCount} dot={false} /> · lancé {timeAgo(live.startedAt)}</p>
                     </div>
                   </div>
                 ) : tw.info ? (

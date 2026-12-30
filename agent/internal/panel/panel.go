@@ -7,6 +7,7 @@ package panel
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -71,6 +72,8 @@ type Stats struct {
 	Game    string   `json:"game"`
 	// NeedsAdmin : un jeu tourne, mais Windows réserve la mesure des FPS à l'administrateur.
 	NeedsAdmin bool `json:"needsAdmin"`
+	// Viewers : les spectateurs du live en cours, nil hors live.
+	Viewers *int `json:"viewers"`
 }
 
 type Overview struct {
@@ -122,6 +125,10 @@ func New(path, url, dataDir string, stats func(context.Context) Stats) *Module {
 	if b, err := os.ReadFile(path); err == nil {
 		if err := json.Unmarshal(b, &m.s); err != nil {
 			log.Printf("panel.json : %v", err)
+		}
+		// Un fichier d'avant les spectateurs, où tout était décoché : la vignette reste vide.
+		if !bytes.Contains(b, []byte(`"viewers"`)) && len(m.s.Stats) == 0 && !m.s.Cam && !m.s.KeepChat {
+			m.s.Viewers = false
 		}
 	}
 	m.s = m.s.clean()

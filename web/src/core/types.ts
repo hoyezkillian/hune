@@ -931,6 +931,8 @@ export interface PanelSettings {
   /** En %, pour toute la fenêtre */
   opacity: number
   stats: PanelStat[]
+  /** Le nombre de spectateurs, pendant un live */
+  viewers: boolean
   /** Montrer la caméra d'OBS ; camName : '' la première, LIVE_SCENE ce que voient les spectateurs */
   cam: boolean
   camName: string
@@ -962,6 +964,8 @@ export interface PanelStats {
   fps: number | null
   game: string
   needsAdmin: boolean
+  /** Spectateurs du live en cours, null hors live */
+  viewers: number | null
 }
 
 export interface PanelSound {

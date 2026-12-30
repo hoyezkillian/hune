@@ -128,3 +128,41 @@ func TestChannelNameAcceptsAddresses(t *testing.T) {
 		}
 	}
 }
+
+// Entre deux lectures complètes, seul le nombre de spectateurs est relu ; un live qui commence ou
+// qui finit demande de tout relire.
+func TestCountViewers(t *testing.T) {
+	streams := `{"data":[{"id":"s1","viewer_count":52}]}`
+	mux := http.NewServeMux()
+	mux.HandleFunc("/token", func(w http.ResponseWriter, _ *http.Request) {
+		w.Write([]byte(`{"access_token":"x","expires_in":3600}`))
+	})
+	mux.HandleFunc("/helix/streams", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte(streams)) })
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	c := NewClient("id", "secret")
+	c.AuthURL, c.APIURL = srv.URL+"/token", srv.URL+"/helix"
+	m := &Module{client: c, userID: "1"}
+	m.remote.Live = &Live{Title: "Malenia", ViewerCount: 37}
+	before := m.remote.Live
+	if !m.countViewers(t.Context()) || m.LiveNow().ViewerCount != 52 || m.LiveNow().Title != "Malenia" || before.ViewerCount != 37 {
+		t.Fatalf("%+v", m.LiveNow())
+	}
+	streams = `{"data":[]}`
+	if m.countViewers(t.Context()) || m.LiveNow() == nil {
+		t.Fatal("la fin du live se décide à la lecture complète")
+	}
+	m.remote.Live = nil
+	if !m.countViewers(t.Context()) {
+		t.Fatal("toujours hors live : rien à relire")
+	}
+	streams = `{"data":[{"id":"s2","viewer_count":1}]}`
+	if m.countViewers(t.Context()) {
+		t.Fatal("un live commence : tout relire")
+	}
+	srv.Close()
+	m.remote.Live = before
+	if !m.countViewers(t.Context()) || m.LiveNow().ViewerCount != 37 {
+		t.Fatal("sans réponse, le dernier nombre reste")
+	}
+}

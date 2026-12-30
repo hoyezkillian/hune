@@ -216,3 +216,21 @@ func TestReadLines(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+// Un panel.json d'avant montre les spectateurs, sauf si tout y était décoché.
+func TestViewersInOldFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "panel.json")
+	for file, want := range map[string]bool{
+		`{"stats":["fps"],"cam":false,"keepChat":false}`:           true,
+		`{"stats":[],"cam":false,"keepChat":false}`:                false,
+		`{"stats":["fps"],"keepChat":true,"viewers":false}`:        false,
+		`{"stats":[],"cam":false,"keepChat":false,"viewers":true}`: true,
+	} {
+		if err := os.WriteFile(path, []byte(file), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if m := New(path, "", "", nil); m.s.Viewers != want {
+			t.Errorf("%s : %v", file, m.s.Viewers)
+		}
+	}
+}

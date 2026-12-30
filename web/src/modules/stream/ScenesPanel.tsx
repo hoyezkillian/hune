@@ -16,14 +16,17 @@ import { moveTo } from './sceneOrder'
 import { useSceneDrag } from './useSceneDrag'
 import { useObsVideo } from './useObsVideo'
 import { useShot } from './useShots'
+import { useViewers } from './useViewers'
+import { Viewers } from './Viewers'
 
 export function ScenesPanel() {
   const { data, reload } = useObs()
   const mini = useMini()
+  const viewers = useViewers()
   if (!data) return null
   return (
     <Card anchor="obs-scenes" title="Scènes OBS" className="mt scenes-panel" action={data.connected && <>
-      <span className="muted">{data.streaming ? 'en direct' : 'OBS branché'}</span>
+      {data.streaming && viewers !== null ? <Viewers count={viewers} /> : <span className="muted">{data.streaming ? 'en direct' : 'OBS branché'}</span>}
       <button type="button" className="button button-sm" aria-pressed={mini.on} onClick={() => setMini({ on: !mini.on })}>{mini.on ? 'Ne plus garder en petit' : 'Garder en petit'}</button>
     </>}>
       {data.connected && mini.on && <p className="muted small mini-hint">Change de page : ton live te suit en petit. Glisse-le dans le coin que tu veux, tire son bord pour l’agrandir.</p>}

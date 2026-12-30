@@ -4,6 +4,7 @@ import { Card } from '../../components/ui'
 import type { ChatBadge, ChatMessage } from '../../core/types'
 import { setMini, useMini, watchChat } from './mini'
 import { useChat } from './useChat'
+import { LiveViewers } from './Viewers'
 
 const badges: Record<ChatBadge, string> = { broadcaster: 'streamer', moderator: 'modo', vip: 'VIP', subscriber: 'abonné' }
 const emote = (id: string, size: '1.0' | '2.0') => `https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(id)}/default/dark/${size}`
@@ -68,9 +69,10 @@ export function ChatLog() {
 export function ChatCard() {
   const { chat: mini } = useMini()
   return (
-    <Card anchor="chat" title="Chat" className="mt" action={
+    <Card anchor="chat" title="Chat" className="mt" action={<>
+      <LiveViewers />
       <button type="button" className="button button-sm" aria-pressed={mini} onClick={() => setMini({ chat: !mini })}>{mini ? 'Ne plus garder en petit' : 'Garder en petit'}</button>
-    }>
+    </>}>
       {mini && <p className="muted small mini-hint">Change de page : ton chat te suit en petit, sous ton live s’il est affiché.</p>}
       <div className="chat-card" ref={watchChat}><ChatLog /></div>
     </Card>

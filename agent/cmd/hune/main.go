@@ -345,7 +345,7 @@ func main() {
 
 	// Panneau par-dessus tout, même en jeu : son par appli, chat, scènes, performances.
 	panelMod := panel.New(filepath.Join(dataDir, "panel.json"), localURL(addr)+"/#/panel", filepath.Join(dataDir, "panel"),
-		panelStats(collector, gamingMod))
+		panelStats(collector, gamingMod, twitchMod))
 	panelDone := make(chan struct{})
 	go func() { defer close(panelDone); panelMod.Run(ctx) }()
 

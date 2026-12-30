@@ -22,6 +22,8 @@ type Settings struct {
 	Opacity int `json:"opacity"`
 	// Stats : les mesures montrées, parmi statNames.
 	Stats []string `json:"stats"`
+	// Viewers : le nombre de spectateurs, montré seulement pendant un live.
+	Viewers bool `json:"viewers"`
 	// Cam : la caméra d'OBS. CamName : son nom dans OBS, « » la première, liveScene ce que voient
 	// les spectateurs.
 	Cam     bool   `json:"cam"`
@@ -79,7 +81,7 @@ var (
 
 func defaults() Settings {
 	return Settings{
-		Keep: true, KeepChat: true, Hidden: true, Look: "dark", Opacity: 90, Stats: slices.Clone(statNames),
+		Keep: true, KeepChat: true, Viewers: true, Hidden: true, Look: "dark", Opacity: 90, Stats: slices.Clone(statNames),
 		Theme: Theme{Mode: "dark", Palette: "hune", Glow: "normal", Tint: [2]string{"#4da3ff", "#a970ff"}},
 		// Layout « below » : sans caméra, c'est le panneau d'avant.
 		Layout: "below", Share: 0.5, X: 1, Y: 0, OpenW: width, KeptW: width,
@@ -91,7 +93,7 @@ func defaults() Settings {
 func (s Settings) split() bool { return s.Layout == "split" && s.Cam && s.KeepChat }
 
 // empty : rien à montrer pendant le jeu.
-func (s Settings) empty() bool { return len(s.Stats) == 0 && !s.Cam && !s.KeepChat }
+func (s Settings) empty() bool { return len(s.Stats) == 0 && !s.Viewers && !s.Cam && !s.KeepChat }
 
 // clean ramène dans les bornes ce qui vient d'un fichier ou de la page.
 func (s Settings) clean() Settings {
@@ -191,6 +193,7 @@ type Change struct {
 	Theme    *Theme    `json:"theme"`
 	Opacity  *int      `json:"opacity"`
 	Stats    *[]string `json:"stats"`
+	Viewers  *bool     `json:"viewers"`
 	Cam      *bool     `json:"cam"`
 	CamName  *string   `json:"camName"`
 	Layout   *string   `json:"layout"`
@@ -215,6 +218,7 @@ func (s *Settings) apply(c Change) (boxes bool) {
 	set(&s.Theme, c.Theme)
 	set(&s.Opacity, c.Opacity)
 	set(&s.Stats, c.Stats)
+	set(&s.Viewers, c.Viewers)
 	set(&s.Cam, c.Cam)
 	set(&s.CamName, c.CamName)
 	set(&s.Layout, c.Layout)

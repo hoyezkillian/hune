@@ -164,21 +164,52 @@ func (m *Module) resetClient() {
 
 func (m *Module) configured() bool { return m.client != nil && m.s.Channel != "" }
 
-// Run relit Twitch toutes les 2 minutes (et tout de suite après un changement de réglages).
-// Le chat, lui, est suivi en continu.
+// Run relit Twitch toutes les 2 minutes (et tout de suite après un changement de réglages), et
+// seulement les spectateurs toutes les 30 secondes. Le chat, lui, est suivi en continu.
 func (m *Module) Run(ctx context.Context) {
 	go m.chat.run(ctx, m.OnMessage)
-	t := time.NewTicker(2 * time.Minute)
+	t := time.NewTicker(30 * time.Second)
 	defer t.Stop()
-	for {
-		m.refresh(ctx)
+	m.refresh(ctx)
+	for n := 1; ; n++ {
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
+			if n%4 != 0 && m.countViewers(ctx) {
+				continue
+			}
 		case <-m.wake:
 		}
+		n = 0
+		m.refresh(ctx)
 	}
+}
+
+// countViewers relit seulement le nombre de spectateurs. Faux : le live vient de commencer ou de
+// finir, tout est à relire.
+func (m *Module) countViewers(ctx context.Context) bool {
+	m.mu.Lock()
+	c, userID := m.client, m.userID
+	m.mu.Unlock()
+	if c == nil || userID == "" {
+		return false
+	}
+	var streams []helixStream
+	if _, err := c.get(ctx, "/streams", url.Values{"user_id": {userID}}, &streams); err != nil {
+		return true // le dernier nombre connu reste, la lecture complète dira ce qui ne va pas
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.client != c || (len(streams) > 0) != (m.remote.Live != nil) {
+		return false
+	}
+	if len(streams) > 0 {
+		l := *m.remote.Live // une copie : l'ancien est peut-être en train d'être envoyé à la page
+		l.ViewerCount = streams[0].ViewerCount
+		m.remote.Live = &l
+	}
+	return true
 }
 
 func (m *Module) refresh(ctx context.Context) {

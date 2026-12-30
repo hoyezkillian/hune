@@ -4,10 +4,10 @@ import { demoShortcuts } from './mockShortcuts'
 
 let overview: PanelOverview = { available: true, state: 'closed', minimized: false, error: '', detail: '', settings: {
   keep: true, keepChat: true, hidden: true, look: 'dark', theme: { mode: 'dark', palette: 'hune', glow: 'normal', tint: ['#4da3ff', '#a970ff'] }, opacity: 90,
-  stats: ['fps', 'cpu', 'gpu', 'ram'], cam: false, camName: '', layout: 'below', share: 0.5,
+  stats: ['fps', 'cpu', 'gpu', 'ram'], viewers: true, cam: false, camName: '', layout: 'below', share: 0.5,
 } }
 let now: PanelNow = {
-  stats: { cpu: 41, cpuTemp: 62, ram: 58, gpu: 87, gpuTemp: 68, fps: 118, game: 'ELDEN RING', needsAdmin: false },
+  stats: { cpu: 41, cpuTemp: 62, ram: 58, gpu: 87, gpuTemp: 68, fps: 118, game: 'ELDEN RING', needsAdmin: false, viewers: 42 },
   sound: {
     master: { volume: 70, muted: false },
     apps: [

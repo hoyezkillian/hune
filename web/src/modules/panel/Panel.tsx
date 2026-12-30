@@ -8,6 +8,7 @@ import type { PanelSettings, PanelStat, PanelStats, ShortcutAction } from '../..
 import { ChatLog } from '../stream/Chat'
 import { IconCross, IconMic, IconSpeaker } from '../stream/sceneIcons'
 import { useChat } from '../stream/useChat'
+import { Viewers } from '../stream/Viewers'
 import { PanelVoice } from '../voice/PanelVoice'
 import { Duo } from './Duo'
 import { edges, type PanelState, type Say } from './host'
@@ -101,6 +102,7 @@ function Open({ voice, ...props }: Props & { voice: ReactNode }) {
         {minimized && <p className="panel-note" role="status">Ton jeu s’est réduit : il bloque les fenêtres par-dessus. Dans ses options d’affichage, choisis « fenêtré sans bordure ».</p>}
         {custom && settings && <section><LookForm settings={settings} onSettings={onSettings} /></section>}
         {now && <Stats s={now.stats} show={settings?.stats} />}
+        {now && settings?.viewers && <Watching count={now.stats.viewers} />}
         {!custom && now?.stats.needsAdmin && settings?.stats.includes('fps') && <p className="panel-note muted">Pour voir tes FPS, relance Hune en administrateur (page Security).</p>}
         {!custom && now?.sound && <Mixer sound={now.sound} onDone={reload} />}
         {!custom && <Scenes />}
@@ -130,7 +132,8 @@ function Kept({ voice, ...props }: Props & { settings: PanelSettings; voice: Rea
     <Frame {...props} className="is-kept" fill={sized && live}>
       {voice}
       {now && s.stats.length > 0 && <Stats s={now.stats} show={s.stats} />}
-      {(!live && (!now || s.stats.length === 0)) && <p className="panel-note muted">Hune</p>}
+      {now && s.viewers && <Watching count={now.stats.viewers} />}
+      {(!live && (!now || (s.stats.length === 0 && !(s.viewers && now.stats.viewers !== null)))) && <p className="panel-note muted">Hune</p>}
       {live && <Duo settings={s} cam={s.cam} chat={showChat} pull={state === 'arrange'} onSettings={props.onSettings} />}
       {state === 'arrange' && <Placing tell={props.tell} />}
     </Frame>
@@ -158,6 +161,11 @@ function Stats({ s, show = ['fps', 'cpu', 'gpu', 'ram'] }: { s: PanelStats; show
       {show.includes('ram') && <div><dt>Mémoire</dt><dd>{Math.round(s.ram)} %</dd></div>}
     </dl>
   )
+}
+
+/** Combien de personnes regardent le live. Hors live, la ligne disparaît. */
+function Watching({ count }: { count: number | null }) {
+  return count === null ? null : <p className="panel-watching"><Viewers count={count} /></p>
 }
 
 /** Scènes, sons et live d'OBS : les mêmes actions que les raccourcis clavier. */

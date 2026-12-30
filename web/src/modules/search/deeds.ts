@@ -655,16 +655,18 @@ const settingsAsks: Reader = (raw, ctx) => {
     const cam = !!s.eat(words('camera cam webcam facecam'))
     const split = !!s.eat(words('separe separer separes part split separate'))
     const chat = !!s.eat(words('chat tchat'))
+    const viewers = !!s.eat(words('viewer viewers spectateur spectateurs'))
     const reset = !!s.eat(words('origine original reset'))
     const off = !!s.eat(HIDE) || !!s.eat(OFF)
-    s.eat(SHOW); s.eat(ON); s.eat(words('fond background taille size ma mon mes my hune ajoute ajouter add retour garde avec with en in passe remets'))
+    s.eat(SHOW); s.eat(ON); s.eat(words('fond background taille size ma mon mes my hune ajoute ajouter add nombre number count of de retour garde avec with en in passe remets'))
     if (s.only()) {
-      const only = [!!percent, !!look, cam && !split, split, reset].filter(Boolean).length === 1
+      const only = [!!percent, !!look, cam && !split, split, reset, viewers].filter(Boolean).length === 1
       const v = percent ? Number(percent[1]) : 0
       if (only && percent && !chat && !off && v >= 30 && v <= 100) return set(`Opacité du panneau : ${v} %`, { opacity: v })
       if (only && look && !chat && !off && !about) return set(look === 'dark' ? 'Panneau sur fond noir' : look === 'light' ? 'Panneau sur fond blanc' : 'Panneau aux couleurs de Hune', { look })
       if (only && split && chat && !off) return set('Séparer le chat et la caméra', { cam: true, keepChat: true, layout: 'split' })
       if (only && cam && !chat && !about) return set(off ? 'Enlever ta caméra du panneau' : 'Montrer ta caméra dans le panneau', { cam: !off })
+      if (only && viewers && !chat && !about) return set(off ? 'Enlever le nombre de spectateurs du panneau' : 'Montrer le nombre de spectateurs dans le panneau', { viewers: !off })
       if (only && reset && !off && !chat) return set('Remettre la taille d’origine du panneau', { reset: true })
     }
   }

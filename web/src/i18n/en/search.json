@@ -1,4 +1,6 @@
 {
+  "Enlever le nombre de spectateurs du panneau": "Remove the viewer count from the overlay",
+  "Montrer le nombre de spectateurs dans le panneau": "Show the viewer count in the overlay",
   "touche touches g g1 g2 g3 g4 g5 g6 macro macros clavier gamer logitech corsair razer f13 raccourci": "g key keys g1 g2 g3 g4 g5 g6 macro macros keyboard gaming logitech corsair razer f13 shortcut hotkey",
   "Utiliser les touches G1, G2… de mon clavier": "Use the G1, G2… keys of my keyboard",
   "La marche à suivre, à faire une seule fois": "The steps to follow, only once",
@@ -912,7 +914,7 @@
   "Je te préviens à chaque étape.": "I’ll remind you at each step.",
   "Je n’ai pas pu créer tous les rappels. {0}": "I couldn’t create all the reminders. {0}",
   "Personnaliser la vignette par-dessus mon jeu": "Customize the overlay on top of my game",
-  "overlay panneau fond noir blanc theme couleur opacite transparent transparence taille agrandir camera webcam retour chat stats processeur memoire masquer": "overlay panel background black white theme color opacity transparent transparency size resize camera webcam preview chat stats processor memory hide",
+  "overlay panneau fond noir blanc theme couleur opacite transparent transparence taille agrandir camera webcam retour chat viewers spectateurs stats processeur memoire masquer": "viewers audience overlay panel background black white theme color opacity transparent transparency size resize camera webcam preview chat stats processor memory hide",
   "Opacité du panneau : {0} %": "Panel opacity: {0}%",
   "Panneau sur fond noir": "Panel with a black background",
   "Panneau sur fond blanc": "Panel with a white background",

@@ -24,7 +24,7 @@
 .panel-duo.is-both { display: grid; width: 100%; aspect-ratio: var(--ratio); grid-template-rows: minmax(0, var(--first)) minmax(0, 1fr); }
 .panel-duo.is-row { min-height: 170px; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, var(--first)) minmax(0, 1fr); }
 .panel .panel-live { padding: 0; }
-.panel-stats + .panel-duo { border-top: 1px solid var(--rule); }
+.panel-stats + .panel-duo, .panel-watching + .panel-duo, .panel-watching + section { border-top: 1px solid var(--rule); }
 .duo-chat { min-width: 0; min-height: 0; padding: 8px 12px; user-select: text; }
 .panel.is-kept .duo-chat, .panel.is-kept .panel-duo.is-chat { user-select: none; }
 .duo-cam { display: grid; width: 100%; height: 100%; min-width: 0; min-height: 0; place-items: center; overflow: hidden; background: color-mix(in srgb, var(--fg) 6%, transparent); }
