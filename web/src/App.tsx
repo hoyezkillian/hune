@@ -27,7 +27,9 @@ import { FirstRun } from './modules/setup/FirstRun'
 import { SearchDialog } from './modules/search/SearchDialog'
 import { TopBar } from './components/TopBar'
 import { Splash } from './components/Splash'
+import { GlassLens } from './components/GlassLens'
 import './soft.css' // en dernier : il habille tout ce qui précède
+import './glass.css' // l'option « Verre liquide », par-dessus
 
 export type Route = 'landing' | 'overview' | 'assistant' | 'security' | 'home' | 'tidy' | 'care' | 'stream' | 'gaming' | 'editor' | 'modes' | 'tools' | 'setup' | 'settings'
 const routes: Route[] = ['overview', 'assistant', 'security', 'home', 'tidy', 'care', 'stream', 'gaming', 'editor', 'modes', 'tools', 'setup', 'settings']
@@ -91,6 +93,7 @@ function Dashboard() {
       <Splash />
       <a className="skip-link" href="#contenu">Aller au contenu</a>
       <TopBar current={route} />
+      <GlassLens />
       <Sidebar current={route} />
       <main id="contenu" className="app-main" key={route} data-route={route}>
         <div className="app-inner">

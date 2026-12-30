@@ -29,6 +29,8 @@ export interface Prefs {
   tint: Tint
   /** Force du dégradé */
   glow: Glow
+  /** « Verre liquide » : panneaux transparents et reflets (glass.css). Coupé au départ, car plus lourd à dessiner */
+  glass: boolean
   /** Taille des icônes du menu, en pixels */
   icons: IconSize
   /** Taille du texte, dans les pages et dans le menu */
@@ -66,7 +68,7 @@ export const defaultMenu = {
   families: defaultFamilies, names: {}, moduleIcons: {}, footHidden: [],
 } satisfies Partial<Prefs>
 
-export const defaultPrefs: Prefs = { ...defaultMenu, palette: 'hune', tint: defaultTint, glow: 'normal', text: 'normal', motion: true, ascii: true, menu: true, popups: false, popupPlace: 'br', popupsOff: [] }
+export const defaultPrefs: Prefs = { ...defaultMenu, palette: 'hune', tint: defaultTint, glow: 'normal', glass: false, text: 'normal', motion: true, ascii: true, menu: true, popups: false, popupPlace: 'br', popupsOff: [] }
 
 /** « Remettre l'affichage par défaut » : le rangement du menu et les choix de notifications restent. */
 export const defaultLook = (p: Prefs): Prefs => ({
@@ -92,6 +94,7 @@ export function parsePrefs(raw: string | null): Prefs {
     palette: paletteIds.find((id) => id === data.palette) ?? 'hune',
     tint: Array.isArray(tint) && tint.length === 2 && tint.every(hex) ? (tint as Tint) : defaultTint,
     glow: data.glow === 'soft' || data.glow === 'vivid' ? data.glow : 'normal',
+    glass: bool(data.glass, defaultPrefs.glass),
     icons: data.icons === 16 || data.icons === 12 ? data.icons : 20,
     text: data.text === 'large' || data.text === 'small' ? data.text : 'normal',
     menuHints: bool(data.menuHints, defaultPrefs.menuHints),
@@ -131,6 +134,7 @@ export function applyPrefs(p: Prefs = current) {
   d.hints = p.menuHints ? 'on' : 'off'
   d.motion = p.motion ? 'on' : 'off'
   d.ascii = p.ascii ? 'on' : 'off'
+  d.glass = p.glass ? 'on' : 'off'
   d.menu = p.menu ? 'on' : 'off'
   d.space = p.menuSpace
   d.frames = p.iconFrames ? 'on' : 'off'

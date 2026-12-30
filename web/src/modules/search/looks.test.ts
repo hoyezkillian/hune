@@ -49,11 +49,18 @@ describe('l’allure de Hune', () => {
 
   it.each([
     ['agrandis le texte', { text: 'large' }], ['écris plus gros', { text: 'large' }], ['texte plus petit', { text: 'small' }], ['bigger text', { text: 'large' }], ['make the text smaller', { text: 'small' }],
-    ['coupe les animations', { motion: false }], ['turn off animations', { motion: false }], ['enlève les dessins ascii', { ascii: false }], ['cache les explications du menu', { menuHints: false }],
+    ['coupe les animations', { motion: false }], ['turn off animations', { motion: false }], ['enlève les dessins ascii', { ascii: false }],
+    ['active le verre liquide', { glass: true }], ['mets l’effet verre comme sur iPhone', { glass: true }], ['turn on liquid glass', { glass: true }], ['enable the glass effect', { glass: true }], ['cache les explications du menu', { menuHints: false }],
     ['réduis le menu', { menu: false }], ['replie le menu', { menu: false }], ['collapse the menu', { menu: false }], ['aère le menu', { menuSpace: 'airy' }], ['icônes plus petites', { icons: 16 }],
     ['cache Gaming du menu', { hidden: ['gaming'] }], ['hide Gaming from the menu', { hidden: ['gaming'] }], ['enlève l’éditeur du menu', { hidden: ['editor'] }],
     ['renomme Gaming en Mes jeux', { names: { gaming: 'Mes jeux' } }], ['rename Studio to My Stream', { names: { stream: 'My Stream' } }],
   ])('« %s »', (q, patch) => expect(after(q)?.prefs).toMatchObject(patch))
+
+  it('coupe le verre liquide, et ne le confond pas avec un verre', () => {
+    const on = { ...now, prefs: { ...now.prefs, glass: true } }
+    for (const q of ['enlève le verre liquide', 'coupe la transparence', 'turn off liquid glass', 'sans l’effet verre']) expect(after(q, on)?.prefs.glass).toBe(false)
+    for (const q of ['prends un verre', 'je vais boire un verre', 'mets un verre de vin dans ma liste', 'comment marche le verre liquide', 'clean my glasses']) expect(looksAsk(q, now)).toBeNull()
+  })
 
   it('comprend « trop » à l’endroit', () => {
     for (const q of ['le texte est trop petit', 'c’est trop petit', 'the text is too small']) expect(after(q)?.prefs.text).toBe('large')

@@ -169,9 +169,10 @@ function onOff(s: Said): boolean | null {
 }
 
 function comfortLook(raw: string): Ask | null {
-  const lines: [Set<string>, 'motion' | 'ascii' | 'menuHints' | 'iconFrames', string, string, string, string, Set<string>, string?][] = [
+  const lines: [Set<string>, 'motion' | 'ascii' | 'glass' | 'menuHints' | 'iconFrames', string, string, string, string, Set<string>, string?][] = [
     [words('animation animations mouvement mouvements animated'), 'motion', 'Remettre les animations', 'Couper les animations', 'Les animations sont de retour.', 'Les animations sont coupées.', words('entree fond'), 'do-motion'],
     [words('ascii dessin dessins decor decors illustrations drawing drawings art'), 'ascii', 'Afficher les dessins des pages', 'Cacher les dessins des pages', 'Les dessins sont affichés.', 'Les dessins sont cachés.', words('haut fond pages page top background symboles'), 'do-ascii'],
+    [words('verre glass vitre transparence transparency'), 'glass', 'Activer le verre liquide', 'Couper le verre liquide', 'Le verre liquide est activé.', 'Le verre liquide est coupé.', words('liquide liquid effet effect style iphone apple comme like'), 'do-glass'],
     [words('explication explications explanation explanations hint hints'), 'menuHints', 'Afficher les explications du menu', 'Cacher les explications du menu', 'Les explications du menu sont affichées.', 'Les explications du menu sont cachées.', words('menu sous under gauche left modules noms'), 'do-hints'],
     [words('cadre cadres contour contours frame frames border borders'), 'iconFrames', 'Afficher le cadre des icônes', 'Enlever le cadre des icônes', 'Les icônes du menu ont leur cadre.', 'Les icônes du menu n’ont plus de cadre.', words('icone icones icon icons menu autour around'), undefined],
   ]

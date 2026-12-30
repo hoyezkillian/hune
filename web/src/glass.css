@@ -1,0 +1,70 @@
+/* « Verre liquide » (Réglages › Couleurs, coupé au départ) : panneaux transparents, bords qui prennent
+   la lumière, image déformée au bord de la barre du haut (components/GlassLens.tsx).
+   Le flou, cher à dessiner, est réservé à ce qui passe vraiment au-dessus d'autre chose : barre du haut,
+   fenêtres, notifications. Le menu et les cartes n'ont que le dégradé fixe derrière eux : la
+   transparence suffit, et le défilement reste léger. */
+:root[data-glass="on"] {
+  --glass: color-mix(in srgb, var(--panel) 46%, transparent);
+  --glass-2: color-mix(in srgb, var(--fg) 9%, transparent);
+  --glass-top: color-mix(in srgb, var(--panel) 56%, transparent);
+  --glass-sheet: color-mix(in srgb, var(--panel) 74%, transparent);
+  --rim: rgb(255 255 255 / .34);
+  --rim-soft: rgb(255 255 255 / .1);
+  --edge-light: inset 1px 1px .5px -.5px var(--rim), inset -1px -1px .5px -.5px var(--rim), inset 0 0 0 .5px var(--rim-soft), inset 0 10px 22px -14px var(--rim), inset 0 -12px 24px -18px var(--rim);
+  --lift: 0 10px 30px -8px rgb(0 0 0 / .42), var(--edge-light);
+  --lift-s: 0 3px 10px -3px rgb(0 0 0 / .35), inset 1px 1px .5px -.5px var(--rim), inset -1px -1px .5px -.5px var(--rim-soft);
+  --dent: inset 0 2px 7px rgb(0 0 0 / .3), inset 0 -1px 0 var(--rim-soft);
+  /* ce qui passe dessous est assombri (ou éclairci) : le texte posé sur le verre reste lisible */
+  --glass-calm: brightness(.5) saturate(1.7);
+}
+:root[data-glass="on"][data-theme="light"] {
+  --glass: color-mix(in srgb, var(--panel) 52%, transparent);
+  --glass-2: color-mix(in srgb, var(--panel) 62%, transparent);
+  --rim: rgb(255 255 255 / .95);
+  --rim-soft: rgb(255 255 255 / .55);
+  --lift: 0 10px 28px -10px rgb(60 55 40 / .3), 0 0 0 .5px rgb(60 55 40 / .1), var(--edge-light);
+  --lift-s: 0 3px 9px -3px rgb(60 55 40 / .28), 0 0 0 .5px rgb(60 55 40 / .1), inset 1px 1px .5px -.5px var(--rim), inset -1px -1px .5px -.5px var(--rim);
+  --dent: inset 0 2px 6px rgb(60 55 40 / .18), inset 0 -1px 0 var(--rim-soft);
+  --glass-calm: contrast(.5) brightness(1.34) saturate(1.7);
+}
+/* En noir et blanc, sans rien derrière, le verre ne se verrait pas : un dégradé de gris, fixe lui aussi. */
+:root[data-glass="on"][data-palette="hune"] { --glow-1: #3b3b38; --glow-2: #2e2e2c; --glow-3: #373734; }
+:root[data-glass="on"][data-palette="hune"][data-theme="light"] { --glow-1: #ffffff; --glow-2: #d5d3ca; --glow-3: #dad8cf; }
+:root[data-glass="on"][data-palette="hune"]:not([data-page="panel"]) body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--gradient); pointer-events: none; }
+
+/* ── Posé sur le fond : transparent, sans flou ── */
+:root[data-glass="on"] .app :is(.card, .sidebar, .page-head:is(.greet, .ascii-backdrop + *), .notice) { background: var(--glass); }
+:root[data-glass="on"] .app .card .card { background: var(--glass-2); }
+:root[data-glass="on"] .app :is(.button:not(.button-primary), .pill, .segmented, .top-ask, a:not([aria-current="page"]) .nav-icon, .glance-tile-icon, .mode-buttons > *, .tabs) { background: var(--glass-2); }
+:root[data-glass="on"] .app .button:not(.button-primary):hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 15%, var(--glass-2)); }
+:root[data-glass="on"] .app :is(.segmented button.is-active, .tabs button[aria-selected="true"], .settings-nav button:is([aria-current], .is-active, [aria-selected="true"])) { background: color-mix(in srgb, var(--fg) 12%, var(--glass)); }
+:root[data-glass="on"][data-theme="light"] .app :is(.segmented button.is-active, .tabs button[aria-selected="true"], .settings-nav button:is([aria-current], .is-active, [aria-selected="true"])) { background: var(--panel); }
+:root[data-glass="on"] .app .glance-first .button:not(.button-primary) { background: var(--bg); }
+:root[data-glass="on"] .gauge-ring { position: relative; z-index: 0; background: none; }
+:root[data-glass="on"] .gauge-ring::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50%; background: conic-gradient(var(--tone, var(--fg)) var(--v), color-mix(in srgb, var(--fg) 14%, transparent) 0); -webkit-mask: radial-gradient(closest-side, transparent 78%, #000 79%); mask: radial-gradient(closest-side, transparent 78%, #000 79%); }
+:root[data-glass="on"] .app .button-primary { box-shadow: var(--lift-s); }
+
+/* ── Posé au-dessus d'autre chose : du vrai verre ── */
+/* du contenu clair ou foncé passe dessous : un gris trop doux s'y perdrait */
+:root[data-glass="on"] .topbar { --dim: color-mix(in srgb, var(--fg) 84%, var(--bg)); }
+@media (min-width: 761px) {
+  :root[data-glass="on"] .topbar::before { display: none; }
+  :root[data-glass="on"] .topbar::after { background: var(--glass-top); -webkit-backdrop-filter: blur(9px) var(--glass-calm); backdrop-filter: blur(9px) var(--glass-calm); }
+  :root[data-glass="on"][data-lens="on"] .topbar::after { backdrop-filter: blur(3px) var(--glass-calm) url("#hune-lens"); }
+}
+:root[data-glass="on"] :is(.search, .news, .action-dialog, .welcome, .menu-options, .tour-bubble, .popup) {
+  border-color: transparent; background: var(--glass-sheet); box-shadow: 0 24px 60px rgb(0 0 0 / .35), var(--edge-light);
+  -webkit-backdrop-filter: blur(18px) var(--glass-calm); backdrop-filter: blur(18px) var(--glass-calm);
+}
+:root[data-glass="on"] :is(.search, .news, .action-dialog, .welcome)::backdrop { background: rgb(0 0 0 / .3); -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* Sur téléphone, le menu est une bande collée en haut : la page défile dessous. */
+@media (max-width: 760px) {
+  :root[data-glass="on"] .app .sidebar:not(.is-editing-menu) { background: var(--glass-sheet); -webkit-backdrop-filter: blur(9px) var(--glass-calm); backdrop-filter: blur(9px) var(--glass-calm); }
+  :root[data-glass="on"] .app .sidebar.is-editing-menu { background: var(--panel); }
+}
+
+/* ── Une goutte sous le doigt ── */
+:root[data-glass="on"]:not([data-motion="off"]) .app :is(.button, .top-link, .tabs button, .segmented button, .sidebar nav a) { transition: transform .38s cubic-bezier(.3, 1.9, .5, 1), background .2s, color .2s; }
+:root[data-glass="on"]:not([data-motion="off"]) .app :is(.button, .tabs button, .segmented button):active:not(:disabled) { transform: scale(.94, .9); }
+@media (prefers-reduced-motion: reduce) { :root[data-glass="on"] .app :is(.button, .tabs button, .segmented button):active:not(:disabled) { transform: none; } }

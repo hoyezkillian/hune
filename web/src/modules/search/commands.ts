@@ -7,7 +7,7 @@ import type { Route } from '../../App'
 import type { Prefs } from '../../core/prefs'
 
 export type IconName = 'grid' | 'shield' | 'server' | 'broom' | 'twitch' | 'gamepad' | 'scissors' | 'gear' | 'sliders' | 'theme' | 'archive' | 'bolt' | 'wrench' | 'help' | 'lookout' | 'bell'
-export type ActionName = 'theme' | 'text' | 'text-small' | 'menu' | 'motion' | 'ascii' | 'hints' | 'edit-menu' | 'tour' | 'assistant-tour' | 'news'
+export type ActionName = 'theme' | 'text' | 'text-small' | 'menu' | 'motion' | 'ascii' | 'glass' | 'hints' | 'edit-menu' | 'tour' | 'assistant-tour' | 'news'
 
 export interface Command {
   id: string
@@ -148,7 +148,7 @@ const places: Command[] = [
 ]
 
 /** Actions faites sur place ; le titre dit ce qui va se passer, selon l'état actuel. */
-export function actionCommands(s: { dark: boolean; text: Prefs['text']; menu: boolean; motion: boolean; ascii: boolean; hints: boolean }): Command[] {
+export function actionCommands(s: { dark: boolean; text: Prefs['text']; menu: boolean; motion: boolean; ascii: boolean; glass: boolean; hints: boolean }): Command[] {
   return [
     { id: 'assistant-tour', title: 'Voir tout ce que l’Assistant sait faire', sub: 'Visite en quelques exemples', words: 'visite guidee assistant tuto tutoriel capable exemples demander phrases apprendre decouvrir comment marche', icon: 'lookout', action: 'assistant-tour' },
     { id: 'do-tour', title: 'Refaire la visite guidée de Hune', sub: 'Tout de suite', words: 'tuto tutoriel aide debuter debutant apprendre decouvrir presentation bienvenue comment marche expliquer perdu profil', icon: 'help', action: 'tour' },
@@ -160,6 +160,7 @@ export function actionCommands(s: { dark: boolean; text: Prefs['text']; menu: bo
     { id: 'edit-menu', title: 'Personnaliser le menu de gauche', sub: 'Tout de suite', words: 'choisir modules masquer cacher afficher enlever retirer remettre ranger organiser ordre deplacer renommer nom icone groupe famille espace aerer serre largeur elargir barre gauche', icon: 'gear', action: 'edit-menu' },
     { id: 'do-motion', title: s.motion ? 'Couper les animations' : 'Remettre les animations', sub: 'Tout de suite', words: 'animation mouvement bouge clignote arreter', icon: 'gear', action: 'motion' },
     { id: 'do-ascii', title: s.ascii ? 'Cacher les dessins en haut des pages' : 'Afficher les dessins en haut des pages', sub: 'Tout de suite', words: 'decor decors ascii fond', icon: 'gear', action: 'ascii' },
+    { id: 'do-glass', title: s.glass ? 'Couper le verre liquide' : 'Activer le verre liquide', sub: 'Tout de suite', words: 'transparent transparence reflet reflets flou vitre iphone apple liquid glass effet', icon: 'gear', action: 'glass' },
     { id: 'do-hints', title: s.hints ? 'Cacher les explications du menu' : 'Afficher les explications du menu', sub: 'Tout de suite', words: 'aide texte barre gauche', icon: 'gear', action: 'hints' },
   ]
 }

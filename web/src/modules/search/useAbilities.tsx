@@ -48,6 +48,7 @@ export function useCommandActions(): Record<ActionName, () => void> {
     'edit-menu': editMenu,
     motion: () => setPrefs({ motion: !prefs.motion }),
     ascii: () => setPrefs({ ascii: !prefs.ascii }),
+    glass: () => setPrefs({ glass: !prefs.glass }),
     hints: () => setPrefs({ menuHints: !prefs.menuHints }),
     tour: () => showGuide({ view: 'ask' }),
     'assistant-tour': () => showGuide({ view: 'assistant' }),
@@ -88,7 +89,7 @@ export function useAbilities(text: string, appsWanted: boolean) {
   const entries: Entry[] = [
     // Un module renommé dans le menu se trouve aussi par son nouveau nom.
     ...staticCommands.map((c) => (c.id in prefs.names ? { ...c, words: `${c.words} ${prefs.names[c.id as ModuleId]}` } : c)),
-    ...actionCommands({ dark: theme === 'dark', text: prefs.text, menu: prefs.menu, motion: prefs.motion, ascii: prefs.ascii, hints: prefs.menuHints }),
+    ...actionCommands({ dark: theme === 'dark', text: prefs.text, menu: prefs.menu, motion: prefs.motion, ascii: prefs.ascii, glass: prefs.glass, hints: prefs.menuHints }),
     ...(isLive ? jobs : []).map((j): Entry => ({
       id: `backup-${j.id}`, title: `Lancer la sauvegarde « ${j.name} »`, sub: 'Tout de suite', words: 'sauvegarder copie backup demarrer', icon: 'archive',
       route: 'home', anchors: ['backups'], discreet: true, run: () => runBackup(j.id),

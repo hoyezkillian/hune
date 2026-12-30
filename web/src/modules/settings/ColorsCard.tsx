@@ -14,7 +14,7 @@ const plain = {
 }
 
 export function ColorsCard() {
-  const { palette, glow, tint } = usePrefs()
+  const { palette, glow, tint, glass } = usePrefs()
   const [theme] = useTheme()
   const setTint = (i: 0 | 1, color: string) => setPrefs({ tint: (i === 0 ? [color, tint[1]] : [tint[0], color]) as Tint })
 
@@ -49,6 +49,9 @@ export function ColorsCard() {
             <Choice<Glow> label="Force du dégradé" value={glow} options={[{ value: 'soft', text: 'Discret' }, { value: 'normal', text: 'Normal' }, { value: 'vivid', text: 'Vif' }]} onChange={(v) => setPrefs({ glow: v })} />
           </Row>
         )}
+        <Row label="Verre liquide" hint="Panneaux transparents et reflets, comme sur iPhone. Demande un peu plus à la carte graphique : coupe-le si Hune devient moins fluide.">
+          <Choice label="Verre liquide" value={glass} options={[{ value: true, text: 'Oui' }, { value: false, text: 'Non' }]} onChange={(v) => setPrefs({ glass: v })} />
+        </Row>
       </ul>
     </Card>
   )

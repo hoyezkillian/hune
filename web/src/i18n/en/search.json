@@ -952,5 +952,10 @@
   "Mettre la scène « {0} » après « {1} »": "Put the “{0}” scene after “{1}”",
   "Mettre la scène « {0} » avant « {1} »": "Put the “{0}” scene before “{1}”",
   "Dans Hune : l’ordre d’OBS ne change pas": "In Hune: the order in OBS does not change",
-  "« {0} » a changé de place.": "“{0}” has moved."
+  "« {0} » a changé de place.": "“{0}” has moved.",
+  "Activer le verre liquide": "Turn on liquid glass",
+  "Couper le verre liquide": "Turn off liquid glass",
+  "Le verre liquide est activé.": "Liquid glass is on.",
+  "Le verre liquide est coupé.": "Liquid glass is off.",
+  "transparent transparence reflet reflets flou vitre iphone apple liquid glass effet": "see through transparent transparency reflection blur iphone apple liquid glass effect"
 }
