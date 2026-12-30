@@ -645,7 +645,8 @@ select.input { font-family: var(--sans); }
 .live-tiles > div { display: grid; gap: 2px; padding: 12px 14px; border-radius: var(--r-m); background: color-mix(in srgb, var(--panel-2) 70%, transparent); }
 .live-tiles b { font-size: 22px; font-weight: 600; }
 .live-tiles .spark { height: 28px; margin-top: 4px; }
-.live-now .row-buttons { align-items: center; }
+/* loin d'« Enregistrer » : un clic à côté couperait le live */
+.live-now > .row-buttons { align-items: center; margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line); }
 .moments { margin-top: 10px; }
 .live-settings { margin: -4px calc(-1 * var(--card-x)) 14px; border-top: 0; }
 .live-settings fieldset { display: grid; gap: 8px; margin: 0; padding: 0 0 12px; border: 0; border-bottom: 1px solid var(--rule); }
