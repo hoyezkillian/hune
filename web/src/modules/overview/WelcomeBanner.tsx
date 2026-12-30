@@ -10,7 +10,7 @@ import './welcome.css'
 const evening = (hour: number) => hour < 5 || hour >= 18
 
 export function WelcomeBanner({ name, problems, onShow, aside }: {
-  /** Nom de la chaîne Twitch reliée ou du profil Steam, sinon rien */
+  /** Nom de la chaîne Twitch reliée, sinon rien */
   name?: string
   problems: number
   /** Montre la liste ; absent si elle est masquée de la page */
