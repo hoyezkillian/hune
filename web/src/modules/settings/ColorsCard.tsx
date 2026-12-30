@@ -14,7 +14,7 @@ const plain = {
 }
 
 export function ColorsCard() {
-  const { palette, glow, tint, glass } = usePrefs()
+  const { palette, glow, tint, glass, glassDensity } = usePrefs()
   const [theme] = useTheme()
   const setTint = (i: 0 | 1, color: string) => setPrefs({ tint: (i === 0 ? [color, tint[1]] : [tint[0], color]) as Tint })
 
@@ -52,6 +52,15 @@ export function ColorsCard() {
         <Row label="Verre liquide" hint="Panneaux transparents et reflets, comme sur iPhone. Demande un peu plus à la carte graphique : coupe-le si Hune devient moins fluide.">
           <Choice label="Verre liquide" value={glass} options={[{ value: true, text: 'Oui' }, { value: false, text: 'Non' }]} onChange={(v) => setPrefs({ glass: v })} />
         </Row>
+        {glass && (
+          <Row label="Densité du verre" hint="Vers la gauche, on voit mieux à travers. Vers la droite, les panneaux sont plus pleins.">
+            <div className="glass-density">
+              <span className="muted small" aria-hidden>Transparent</span>
+              <input type="range" min={0} max={100} step={5} value={glassDensity} aria-label="Densité du verre" onChange={(e) => setPrefs({ glassDensity: Number(e.target.value) })} />
+              <span className="muted small" aria-hidden>Dense</span>
+            </div>
+          </Row>
+        )}
       </ul>
     </Card>
   )

@@ -75,5 +75,9 @@
   "Ce que les dernières versions ont apporté, et les mises à jour.": "What the latest versions brought, and updates.",
   "Voir": "View",
   "Verre liquide": "Liquid glass",
-  "Panneaux transparents et reflets, comme sur iPhone. Demande un peu plus à la carte graphique : coupe-le si Hune devient moins fluide.": "See-through panels and reflections, like on iPhone. It asks a bit more of your graphics card: turn it off if Hune gets less smooth."
+  "Panneaux transparents et reflets, comme sur iPhone. Demande un peu plus à la carte graphique : coupe-le si Hune devient moins fluide.": "See-through panels and reflections, like on iPhone. It asks a bit more of your graphics card: turn it off if Hune gets less smooth.",
+  "Densité du verre": "Glass density",
+  "Vers la gauche, on voit mieux à travers. Vers la droite, les panneaux sont plus pleins.": "Slide left to see through more. Slide right for more solid panels.",
+  "Transparent": "Clear",
+  "Dense": "Dense"
 }

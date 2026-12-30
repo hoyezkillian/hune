@@ -21,6 +21,12 @@ describe('parsePrefs', () => {
     expect(parsePrefs(JSON.stringify({ palette: 'neon', tint: ['red;x', '#000000'], glow: 3 }))).toEqual(defaultPrefs)
   })
 
+  it('garde la densité du verre entre 0 et 100', () => {
+    expect(parsePrefs('{"glassDensity":20}').glassDensity).toBe(20)
+    expect(parsePrefs('{"glassDensity":900}').glassDensity).toBe(100)
+    expect(parsePrefs('{"glassDensity":"0;x"}').glassDensity).toBe(50)
+  })
+
   it('keeps only known modules in the hidden list', () => {
     expect(parsePrefs(JSON.stringify({ hidden: ['stream', 'nope', 'stream', 3] })).hidden).toEqual(['stream'])
     expect(parsePrefs(JSON.stringify({ hidden: 'stream' })).hidden).toEqual([])

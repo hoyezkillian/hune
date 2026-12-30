@@ -168,6 +168,21 @@ function onOff(s: Said): boolean | null {
   return s.eat(ON) ? true : null
 }
 
+/** « le verre plus dense », « plus de transparence » : un cran, et le verre s'allume s'il était coupé */
+function glassLook(raw: string): Ask | null {
+  const s = said(raw)
+  const glass = !!s.eat(words('verre glass vitre'))
+  const clear = !!s.eat(words('transparent transparente transparents transparence transparency')), dense = !!s.eat(words('dense denses densite density opaque opacite opacity epais epaisse thick thicker'))
+  if (clear === dense || (!glass && !clear)) return null
+  s.eat(words('liquide liquid effet effect')); s.eat(ON); s.eat(BACK)
+  const more = !!s.take(/\b(?:plus|more)\b/) || !!s.eat(BIGGER), less = !!s.take(/\b(?:moins|less)\b/) || !!s.eat(SMALLER)
+  if (more === less || !s.only()) return null
+  const denser = dense === more
+  return ask('glass-density', denser ? 'Rendre le verre plus dense' : 'Rendre le verre plus transparent',
+    prefs((p) => ({ glass: true, glassDensity: Math.min(100, Math.max(0, p.glassDensity + (denser ? 25 : -25))) })),
+    denser ? 'Le verre est plus dense.' : 'Le verre est plus transparent.', 'theme', ['do-glass'])
+}
+
 function comfortLook(raw: string): Ask | null {
   const lines: [Set<string>, 'motion' | 'ascii' | 'glass' | 'menuHints' | 'iconFrames', string, string, string, string, Set<string>, string?][] = [
     [words('animation animations mouvement mouvements animated'), 'motion', 'Remettre les animations', 'Couper les animations', 'Les animations sont de retour.', 'Les animations sont coupées.', words('entree fond'), 'do-motion'],
@@ -495,7 +510,7 @@ export function looksAsk(typed: string, now: Look): Understood | null {
   if (/fonds? d['’ ]?[ée]cran|wallpaper/i.test(raw) && !/hune/i.test(raw)) return whichColor(raw)
   const lang = languageAsk(raw)
   if (lang) return lang
-  const found = resetAsk(raw) ?? colorsLook(raw) ?? textLook(raw) ?? comfortLook(raw) ?? menuLook(raw, now) ?? boardLook(raw, now)
+  const found = resetAsk(raw) ?? colorsLook(raw) ?? textLook(raw) ?? glassLook(raw) ?? comfortLook(raw) ?? menuLook(raw, now) ?? boardLook(raw, now)
   if (!found) return forbids(raw) ? null : several(raw, now) ?? whichColor(raw)
   if (found.job.kind === 'look' && same(found.job.change(now), now)) return { asks: [], note: 'C’est déjà comme ça.' }
   return { asks: [found] }

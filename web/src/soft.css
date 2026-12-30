@@ -65,7 +65,6 @@
 /* Listes : le survol est un rond à l'intérieur de la carte, il ne dépasse pas de ses coins */
 .items > li { border-radius: var(--r-s); }
 .app .flush > .items > li:hover { background: none; }
-.app .flush > .items > li:hover::after { content: ""; position: absolute; inset: 3px 6px; z-index: -1; border-radius: var(--r-m); background: color-mix(in srgb, var(--panel-2) 55%, transparent); }
 .app .flush > .items > li { z-index: 0; }
 
 @media (max-width: 760px) {

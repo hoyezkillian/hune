@@ -1,0 +1,38 @@
+/* Le passage du curseur (demande du propriétaire, 30 déc. 2026) : léger, et aussi doux en partant
+   qu'en arrivant. La durée est donc toujours écrite sur l'élément au repos, jamais dans son :hover.
+   Chargé en dernier : une autre feuille qui redonne une `transition` à ces éléments casse l'effet. */
+:root { --ease: cubic-bezier(.33, 0, .2, 1); --settle: cubic-bezier(.2, .8, .2, 1); }
+
+/* ── Barre du haut et crayon du menu : le nom se déplie, puis se replie au même rythme ── */
+.app .top-link { transition: grid-template-columns .42s var(--ease), background-color .3s var(--ease), border-color .3s var(--ease), color .3s var(--ease); }
+.app .top-link > span { transition: opacity .26s var(--ease); }
+.app .top-link svg { transition: transform .42s var(--settle); }
+/* une petite attente avant de se replier : frôler les boutons ne les fait pas sauter */
+.app .top-link:not(:hover, :focus-visible) { transition-delay: .06s; }
+@media (hover: hover) { .app .top-link:hover > span { transition-delay: .08s; } }
+
+/* ── Boutons, onglets, lignes ── */
+.app :is(.button, .icon-button, .top-ask, .top-state, .tabs button, .segmented button, .settings-nav button, .sidebar nav a, .side-family > button) { transition: background-color .28s var(--ease), border-color .28s var(--ease), color .28s var(--ease), box-shadow .28s var(--ease), scale .34s var(--settle); }
+.app .nav-icon { transition: background-color .28s var(--ease), border-color .28s var(--ease), color .28s var(--ease); }
+.app .items > li { transition: background-color .28s var(--ease); }
+.app .flush > .items > li::after { content: ""; position: absolute; inset: 3px 6px; z-index: -1; border-radius: var(--r-m); background: color-mix(in srgb, var(--panel-2) 55%, transparent); opacity: 0; pointer-events: none; transition: opacity .28s var(--ease); }
+.app .flush > .items > li:hover::after { opacity: 1; }
+
+/* ── Vignettes : elles s'approchent un peu. `scale` et non un déplacement : le bord ne quitte jamais le
+   curseur, donc rien ne tremble. ── */
+.app :is(.ring-card, .glance-tile, .glance-first, .mode-buttons > *, .start-grid a, .game-tile, .clip-list li, .theme-tile),
+.widgets:not(.is-editing) .widget-body > .card { transition: scale .4s var(--settle), background-color .28s var(--ease), border-color .28s var(--ease), box-shadow .28s var(--ease); }
+.app :is(.glance-tile-icon, .mode-buttons svg) { transition: scale .4s var(--settle); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="off"]) .app :is(.ring-card, .glance-tile, .glance-first, .mode-buttons > *, .start-grid a, .game-tile, .clip-list li, .theme-tile):hover:not(:disabled) { scale: 1.018; }
+  :root:not([data-motion="off"]) .app .widgets:not(.is-editing) .widget-body > .card:hover { scale: 1.006; }
+  :root:not([data-motion="off"]) .app :is(.glance-tile:hover .glance-tile-icon, .mode-buttons > :hover:not(:disabled) svg) { scale: 1.08; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* verre liquide : une goutte sous le doigt */
+  :root[data-glass="on"]:not([data-motion="off"]) .app :is(.button, .tabs button, .segmented button):active:not(:disabled) { scale: .94 .9; }
+}
+
+/* ── Menu réduit : le nom à côté de l'icône ── */
+.menu-tip { opacity: 0; translate: -5px 0; transition: opacity .2s var(--ease), translate .28s var(--settle); }
+.menu-tip.is-on { opacity: 1; translate: 0 0; }

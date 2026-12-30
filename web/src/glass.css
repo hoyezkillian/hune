@@ -4,10 +4,13 @@
    fenêtres, notifications. Le menu et les cartes n'ont que le dégradé fixe derrière eux : la
    transparence suffit, et le défilement reste léger. */
 :root[data-glass="on"] {
-  --glass: color-mix(in srgb, var(--panel) 46%, transparent);
+  /* --glass-k : la densité choisie, de 0 (très transparent) à 1 (presque plein), posée par core/prefs.ts */
+  /* plus il est dense, plus il est laiteux : sinon, en sombre, on ne verrait pas la différence */
+  --milk: color-mix(in srgb, var(--fg) calc(9% * var(--glass-k, .5)), var(--panel));
+  --glass: color-mix(in srgb, var(--milk) calc(4% + 86% * var(--glass-k, .5)), transparent);
   --glass-2: color-mix(in srgb, var(--fg) 9%, transparent);
-  --glass-top: color-mix(in srgb, var(--panel) 56%, transparent);
-  --glass-sheet: color-mix(in srgb, var(--panel) 74%, transparent);
+  --glass-top: color-mix(in srgb, var(--milk) calc(30% + 52% * var(--glass-k, .5)), transparent);
+  --glass-sheet: color-mix(in srgb, var(--milk) calc(58% + 32% * var(--glass-k, .5)), transparent);
   --rim: rgb(255 255 255 / .34);
   --rim-soft: rgb(255 255 255 / .1);
   --edge-light: inset 1px 1px .5px -.5px var(--rim), inset -1px -1px .5px -.5px var(--rim), inset 0 0 0 .5px var(--rim-soft), inset 0 10px 22px -14px var(--rim), inset 0 -12px 24px -18px var(--rim);
@@ -15,17 +18,17 @@
   --lift-s: 0 3px 10px -3px rgb(0 0 0 / .35), inset 1px 1px .5px -.5px var(--rim), inset -1px -1px .5px -.5px var(--rim-soft);
   --dent: inset 0 2px 7px rgb(0 0 0 / .3), inset 0 -1px 0 var(--rim-soft);
   /* ce qui passe dessous est assombri (ou éclairci) : le texte posé sur le verre reste lisible */
-  --glass-calm: brightness(.5) saturate(1.7);
+  --glass-calm: brightness(calc(.38 + .24 * var(--glass-k, .5))) saturate(1.7);
 }
 :root[data-glass="on"][data-theme="light"] {
-  --glass: color-mix(in srgb, var(--panel) 52%, transparent);
+  --glass: color-mix(in srgb, var(--panel) calc(12% + 80% * var(--glass-k, .5)), transparent);
   --glass-2: color-mix(in srgb, var(--panel) 62%, transparent);
   --rim: rgb(255 255 255 / .95);
   --rim-soft: rgb(255 255 255 / .55);
   --lift: 0 10px 28px -10px rgb(60 55 40 / .3), 0 0 0 .5px rgb(60 55 40 / .1), var(--edge-light);
   --lift-s: 0 3px 9px -3px rgb(60 55 40 / .28), 0 0 0 .5px rgb(60 55 40 / .1), inset 1px 1px .5px -.5px var(--rim), inset -1px -1px .5px -.5px var(--rim);
   --dent: inset 0 2px 6px rgb(60 55 40 / .18), inset 0 -1px 0 var(--rim-soft);
-  --glass-calm: contrast(.5) brightness(1.34) saturate(1.7);
+  --glass-calm: contrast(calc(.36 + .28 * var(--glass-k, .5))) brightness(calc(1.4 - .12 * var(--glass-k, .5))) saturate(1.7);
 }
 /* En noir et blanc, sans rien derrière, le verre ne se verrait pas : un dégradé de gris, fixe lui aussi. */
 :root[data-glass="on"][data-palette="hune"] { --glow-1: #3b3b38; --glow-2: #2e2e2c; --glow-3: #373734; }
@@ -50,7 +53,7 @@
 @media (min-width: 761px) {
   :root[data-glass="on"] .topbar::before { display: none; }
   :root[data-glass="on"] .topbar::after { background: var(--glass-top); -webkit-backdrop-filter: blur(9px) var(--glass-calm); backdrop-filter: blur(9px) var(--glass-calm); }
-  :root[data-glass="on"][data-lens="on"] .topbar::after { backdrop-filter: blur(3px) var(--glass-calm) url("#hune-lens"); }
+  :root[data-glass="on"][data-lens="on"] .topbar::after { backdrop-filter: blur(calc(2px + 2px * var(--glass-k, .5))) var(--glass-calm) url("#hune-lens"); }
 }
 :root[data-glass="on"] :is(.search, .news, .action-dialog, .welcome, .menu-options, .tour-bubble, .popup) {
   border-color: transparent; background: var(--glass-sheet); box-shadow: 0 24px 60px rgb(0 0 0 / .35), var(--edge-light);
@@ -63,8 +66,3 @@
   :root[data-glass="on"] .app .sidebar:not(.is-editing-menu) { background: var(--glass-sheet); -webkit-backdrop-filter: blur(9px) var(--glass-calm); backdrop-filter: blur(9px) var(--glass-calm); }
   :root[data-glass="on"] .app .sidebar.is-editing-menu { background: var(--panel); }
 }
-
-/* ── Une goutte sous le doigt ── */
-:root[data-glass="on"]:not([data-motion="off"]) .app :is(.button, .top-link, .tabs button, .segmented button, .sidebar nav a) { transition: transform .38s cubic-bezier(.3, 1.9, .5, 1), background .2s, color .2s; }
-:root[data-glass="on"]:not([data-motion="off"]) .app :is(.button, .tabs button, .segmented button):active:not(:disabled) { transform: scale(.94, .9); }
-@media (prefers-reduced-motion: reduce) { :root[data-glass="on"] .app :is(.button, .tabs button, .segmented button):active:not(:disabled) { transform: none; } }

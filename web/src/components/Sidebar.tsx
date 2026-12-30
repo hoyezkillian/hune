@@ -63,15 +63,16 @@ function useOpenFamilies(current: Route, families: Family[]): [string[], (id: st
 
 /** Menu réduit à ses icônes : le nom de celle qu'on survole (ou qu'on atteint au clavier) s'affiche à côté. */
 function useIconNames(rail: boolean) {
-  const [tip, setTip] = useState<{ text: string; top: number } | null>(null)
+  // Le nom reste dans la page quand on part : il s'efface en douceur (motion.css).
+  const [tip, setTip] = useState<{ text: string; top: number; on: boolean } | null>(null)
+  const hide = () => setTip((t) => t && { ...t, on: false })
   const show = (e: SyntheticEvent) => {
     const el = (e.target as HTMLElement).closest('a, button')
     const text = el && (el.getAttribute('aria-label') ?? (el.querySelector('.nav-label') ?? el.querySelector('span'))?.textContent)
-    if (!rail || !el || !text) return setTip(null)
+    if (!rail || !el || !text) return hide()
     const r = el.getBoundingClientRect()
-    setTip({ text, top: r.top + r.height / 2 })
+    setTip({ text, top: r.top + r.height / 2, on: true })
   }
-  const hide = () => setTip(null)
   return { tip: rail ? tip : null, on: { onMouseOver: show, onFocus: show, onMouseLeave: hide, onBlur: hide, onClick: hide, onScroll: hide } }
 }
 
@@ -134,7 +135,7 @@ export function Sidebar({ current }: { current: Route }) {
         <button type="button" className="top-link side-edit" onClick={editMenu}><IconPencil /><span>Personnaliser le menu</span></button>
       )}
       {menu && <MenuEdge />}
-      {tip && <span className="menu-tip" style={{ top: tip.top }} aria-hidden>{tip.text}</span>}
+      {tip && <span className={`menu-tip ${tip.on ? 'is-on' : ''}`} style={{ top: tip.top }} aria-hidden>{tip.text}</span>}
     </aside>
   )
 }

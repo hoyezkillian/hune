@@ -957,5 +957,9 @@
   "Couper le verre liquide": "Turn off liquid glass",
   "Le verre liquide est activé.": "Liquid glass is on.",
   "Le verre liquide est coupé.": "Liquid glass is off.",
-  "transparent transparence reflet reflets flou vitre iphone apple liquid glass effet": "see through transparent transparency reflection blur iphone apple liquid glass effect"
+  "transparent transparence reflet reflets flou vitre iphone apple liquid glass effet": "see through transparent transparency reflection blur iphone apple liquid glass effect",
+  "Rendre le verre plus dense": "Make the glass denser",
+  "Rendre le verre plus transparent": "Make the glass clearer",
+  "Le verre est plus dense.": "The glass is denser.",
+  "Le verre est plus transparent.": "The glass is clearer."
 }

@@ -56,6 +56,12 @@ describe('l’allure de Hune', () => {
     ['renomme Gaming en Mes jeux', { names: { gaming: 'Mes jeux' } }], ['rename Studio to My Stream', { names: { stream: 'My Stream' } }],
   ])('« %s »', (q, patch) => expect(after(q)?.prefs).toMatchObject(patch))
 
+  it('règle la densité du verre', () => {
+    for (const q of ['rends le verre plus dense', 'augmente la densité du verre', 'verre moins transparent', 'moins de transparence', 'make the glass thicker and more opaque']) expect(after(q)?.prefs, q).toMatchObject({ glass: true, glassDensity: 75 })
+    for (const q of ['un verre plus transparent', 'plus de transparence', 'réduis la densité du verre', 'make the glass more transparent', 'less dense glass']) expect(after(q)?.prefs, q).toMatchObject({ glass: true, glassDensity: 25 })
+    for (const q of ['ajoute de la densité à ma vidéo', 'un verre plus grand', 'rends mon chat plus transparent']) expect(after(q)?.prefs.glassDensity ?? 50, q).toBe(50)
+  })
+
   it('coupe le verre liquide, et ne le confond pas avec un verre', () => {
     const on = { ...now, prefs: { ...now.prefs, glass: true } }
     for (const q of ['enlève le verre liquide', 'coupe la transparence', 'turn off liquid glass', 'sans l’effet verre']) expect(after(q, on)?.prefs.glass).toBe(false)

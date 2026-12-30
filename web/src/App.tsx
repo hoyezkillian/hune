@@ -30,6 +30,7 @@ import { Splash } from './components/Splash'
 import { GlassLens } from './components/GlassLens'
 import './soft.css' // en dernier : il habille tout ce qui précède
 import './glass.css' // l'option « Verre liquide », par-dessus
+import './motion.css' // le passage du curseur
 
 export type Route = 'landing' | 'overview' | 'assistant' | 'security' | 'home' | 'tidy' | 'care' | 'stream' | 'gaming' | 'editor' | 'modes' | 'tools' | 'setup' | 'settings'
 const routes: Route[] = ['overview', 'assistant', 'security', 'home', 'tidy', 'care', 'stream', 'gaming', 'editor', 'modes', 'tools', 'setup', 'settings']

@@ -31,6 +31,8 @@ export interface Prefs {
   glow: Glow
   /** « Verre liquide » : panneaux transparents et reflets (glass.css). Coupé au départ, car plus lourd à dessiner */
   glass: boolean
+  /** Densité du verre, de 0 (très transparent) à 100 (presque plein) */
+  glassDensity: number
   /** Taille des icônes du menu, en pixels */
   icons: IconSize
   /** Taille du texte, dans les pages et dans le menu */
@@ -68,7 +70,7 @@ export const defaultMenu = {
   families: defaultFamilies, names: {}, moduleIcons: {}, footHidden: [],
 } satisfies Partial<Prefs>
 
-export const defaultPrefs: Prefs = { ...defaultMenu, palette: 'hune', tint: defaultTint, glow: 'normal', glass: false, text: 'normal', motion: true, ascii: true, menu: true, popups: false, popupPlace: 'br', popupsOff: [] }
+export const defaultPrefs: Prefs = { ...defaultMenu, palette: 'hune', tint: defaultTint, glow: 'normal', glass: false, glassDensity: 50, text: 'normal', motion: true, ascii: true, menu: true, popups: false, popupPlace: 'br', popupsOff: [] }
 
 /** « Remettre l'affichage par défaut » : le rangement du menu et les choix de notifications restent. */
 export const defaultLook = (p: Prefs): Prefs => ({
@@ -95,6 +97,7 @@ export function parsePrefs(raw: string | null): Prefs {
     tint: Array.isArray(tint) && tint.length === 2 && tint.every(hex) ? (tint as Tint) : defaultTint,
     glow: data.glow === 'soft' || data.glow === 'vivid' ? data.glow : 'normal',
     glass: bool(data.glass, defaultPrefs.glass),
+    glassDensity: typeof data.glassDensity === 'number' && Number.isFinite(data.glassDensity) ? Math.round(Math.min(100, Math.max(0, data.glassDensity))) : defaultPrefs.glassDensity,
     icons: data.icons === 16 || data.icons === 12 ? data.icons : 20,
     text: data.text === 'large' || data.text === 'small' ? data.text : 'normal',
     menuHints: bool(data.menuHints, defaultPrefs.menuHints),
@@ -141,6 +144,8 @@ export function applyPrefs(p: Prefs = current) {
   // Sur <body> : paint() réécrit tout le style de <html>
   document.body.style.setProperty('--menu-width', `${p.menuWidth}px`)
   paint(p)
+  // Après paint(), pour la même raison ; sur <html>, où glass.css fait ses calculs
+  document.documentElement.style.setProperty('--glass-k', String(p.glassDensity / 100))
 }
 
 export function setPrefs(patch: Partial<Prefs>) {
