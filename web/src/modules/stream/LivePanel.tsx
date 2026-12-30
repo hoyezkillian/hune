@@ -1,16 +1,15 @@
 import { dec } from '../../core/format'
 import { useState, type FormEvent } from 'react'
 import { Chart } from '../../components/Chart'
-import { Help, HowTo } from '../../components/Help'
+import { Help } from '../../components/Help'
 import { Card, Sparkline, StatusDot } from '../../components/ui'
 import { useAction } from '../../components/useAction'
 import { isLive, launchObs, send, useLive } from '../../core/api'
-import type { LiveOverview, LiveReport, TwitchCategory } from '../../core/types'
+import type { LiveOverview, LiveReport } from '../../core/types'
+import { ChannelFields, ConnectTwitch, SaveChannel, SavedChannel } from './ChannelForm'
 import { ChatCard } from './Chat'
 import { LiveSettingsForm } from './LiveSettingsForm'
-import { twitchRedirect } from './twitchRedirect'
-import { useCategories } from './useCategories'
-import { useGuess } from './useGuess'
+import { useChannel } from './useChannel'
 
 const duration = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`)
 const since = (iso: string) => duration(Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60_000)))
@@ -32,7 +31,7 @@ export function LivePanel() {
       >
         {settings && <div data-anchor="live-setup"><LiveSettingsForm s={data.settings} onSaved={() => { setSettings(false); reload() }} /></div>}
         {data.discordError && <p className="accent-text-warn small">Discord : {data.discordError}</p>}
-        {data.active ? <LiveNow live={data} /> : <Prepare live={data} onChange={reload} />}
+        {data.active ? <LiveNow live={data} onChange={reload} /> : <Prepare live={data} onChange={reload} />}
       </Card>
       <ChatCard />
       {data.reports.length > 0 && <Reports reports={data.reports} />}
@@ -42,19 +41,11 @@ export function LivePanel() {
 
 function Prepare({ live, onChange }: { live: LiveOverview; onChange: () => void }) {
   const [unchecked, setUnchecked] = useState<Record<string, boolean>>({})
-  const [title, setTitle] = useState(live.twitch.title)
-  const [category, setCategory] = useState<TwitchCategory | null>(null)
-  const [query, setQuery] = useState('')
-  const found = useCategories(category ? '' : query) ?? []
+  const channel = useChannel(live, onChange)
   const [wantObs, setWantObs] = useState(true)
   const startObs = wantObs && live.obs.connected // OBS peut arriver après l'ouverture de la page
   const close = useAction(onChange)
   const go = useAction(onChange)
-  const save = useAction()
-  const [savedTitle, setSavedTitle] = useState(live.twitch.title)
-  // Un nouveau titre qui parle d'un autre jeu : la catégorie est proposée, jamais changée toute seule ici.
-  const guess = useGuess(live.twitch.connected && !category && !query && title.trim() !== savedTitle.trim() ? { text: title, from: 'title' } : null)
-  const login = useAction()
   const obs = useAction(onChange)
   const [obsText, setObsText] = useState('')
 
@@ -66,28 +57,10 @@ function Prepare({ live, onChange }: { live: LiveOverview; onChange: () => void 
     e.preventDefault()
     go.run(async () => {
       const r = await send<{ warnings: string[] }>('POST', '/api/live/start', {
-        title: title !== live.twitch.title ? title : '', gameId: category?.id ?? '', startObs,
+        title: channel.newTitle, gameId: channel.category?.id ?? '', startObs,
       })
       if (r.warnings.length) throw new Error(r.warnings.join(' · '))
     }, startObs ? 'C’est parti : le stream démarre dans OBS.' : 'Titre et catégorie envoyés à Twitch.')
-  }
-
-  // Enregistrer : titre et catégorie envoyés à Twitch tout de suite, sans lancer le live.
-  const changed = live.twitch.connected && title.trim() !== '' && (title.trim() !== savedTitle.trim() || category !== null)
-  function saveChannel() {
-    save.run(async () => {
-      await send('POST', '/api/live/channel', { title: title.trim() !== savedTitle.trim() ? title : '', gameId: category?.id ?? '' })
-      setSavedTitle(title)
-      if (category) { setCategory(null); setQuery('') }
-      setTimeout(onChange, 1500) // le temps que Hune relise la chaîne sur Twitch
-    }, category ? `Enregistré sur Twitch : ${title.trim()} · ${category.name}.` : 'Titre enregistré sur Twitch.')
-  }
-
-  async function connectTwitch() {
-    await login.run(async () => {
-      const r = await send<{ url: string }>('POST', '/api/twitch/auth/start')
-      location.href = r.url
-    })
   }
 
   return (
@@ -130,48 +103,15 @@ function Prepare({ live, onChange }: { live: LiveOverview; onChange: () => void 
 
       <form className="live-block live-form" onSubmit={launch}>
         <h3>Titre et catégorie</h3>
-        {!live.twitch.connected ? (
-          <div className="live-connect">
-            <p className="small">Connecte ton compte : tu changeras le titre et le jeu d’ici, sans ouvrir Twitch.</p>
-            <button type="button" className="button button-primary button-sm" disabled={login.busy || !isLive} onClick={connectTwitch}>Se connecter avec Twitch</button>
-            {login.msg && !login.msg.ok && <p className="accent-text-warn small">{login.msg.text}</p>}
-            <HowTo title="« localhost a refusé la connexion » ?">
-              <p>Il manque une adresse dans ton application Twitch. Ouvre-la sur <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noopener noreferrer">dev.twitch.tv</a>, clique sur <b>Gérer</b>, ajoute cette URL de redirection et enregistre.</p>
-              <div className="row-buttons">
-                <code className="mono small copyable">{twitchRedirect()}</code>
-                <button type="button" className="button button-sm" onClick={() => navigator.clipboard?.writeText(twitchRedirect())}>Copier</button>
-              </div>
-            </HowTo>
-          </div>
-        ) : (
-          <>
-            <label>Titre du live<input className="input" value={title} maxLength={140} onChange={(e) => setTitle(e.target.value)} /></label>
-            <label>Catégorie
-              <input className="input" value={category ? category.name : query} onChange={(e) => { setCategory(null); setQuery(e.target.value) }} placeholder={live.twitch.game ? `${live.twitch.game} (actuelle) : tape pour changer` : 'Chercher un jeu…'} />
-            </label>
-            {guess && guess.name !== live.twitch.game && <p className="muted small">D’après ton titre : <button type="button" className="button button-sm" onClick={() => setCategory(guess)}>Mettre {guess.name}</button></p>}
-            {!category && query.trim().length >= 2 && found.length > 0 && (
-              <ul className="cat-list">
-                {found.map((c) => (
-                  <li key={c.id}><button type="button" className="rowbtn" onClick={() => { setCategory(c) }}>{c.boxArtUrl && <img src={c.boxArtUrl} alt="" referrerPolicy="no-referrer" />}{c.name}</button></li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
+        {live.twitch.connected ? <ChannelFields channel={channel} current={live.twitch.game} /> : <ConnectTwitch />}
         {live.obs.connected && <label className="check"><input type="checkbox" checked={startObs} onChange={(e) => setWantObs(e.target.checked)} /> Lancer le stream dans OBS</label>}
         <div className="live-actions">
           <button type="submit" className="button button-primary live-go" disabled={go.busy || !isLive || (!startObs && !live.twitch.connected)}>
             <span className="status-dot" aria-hidden />Lancer le live
           </button>
-          {live.twitch.connected && (
-            <button type="button" className="button live-save" disabled={save.busy || !isLive || !changed} onClick={saveChannel}
-              title="Envoie le titre et la catégorie à Twitch sans lancer le live">
-              {save.busy ? 'Enregistrement…' : 'Enregistrer'}
-            </button>
-          )}
+          {live.twitch.connected && <SaveChannel channel={channel} title="Envoie le titre et la catégorie à Twitch sans lancer le live" />}
         </div>
-        {save.msg && <p className={`small ${save.msg.ok ? 'muted' : 'accent-text-warn'}`}>{save.msg.text}</p>}
+        <SavedChannel channel={channel} />
         {!isLive && <p className="muted small">Démo : ce bouton marche dans l’application.</p>}
         {go.msg && <p className={`small ${go.msg.ok ? 'muted' : 'accent-text-warn'}`}>{go.msg.text}</p>}
       </form>
@@ -179,10 +119,11 @@ function Prepare({ live, onChange }: { live: LiveOverview; onChange: () => void 
   )
 }
 
-function LiveNow({ live }: { live: LiveOverview }) {
+function LiveNow({ live, onChange }: { live: LiveOverview; onChange: () => void }) {
   const n = live.now
   const st = live.obs.stats
   const stop = useAction()
+  const channel = useChannel(live, onChange)
   const recent = live.recent ?? []
   const dropped = st ? pctOf(st.droppedFrames, st.totalFrames) : 0
   return (
@@ -195,6 +136,19 @@ function LiveNow({ live }: { live: LiveOverview }) {
         {st && <div><span className="stat-label">OBS</span><b>{Math.round(st.fps)} FPS</b><span className="muted small">{n?.kbps ? `${Math.round(n.kbps)} kb/s` : ''}{st.reconnecting ? ' · reconnexion…' : ''}</span></div>}
         {n?.gameFps != null && <div><span className="stat-label">{n.game ?? 'Jeu'}</span><b>{Math.round(n.gameFps)} FPS</b>{n.gpuTemp != null && <span className="muted small">carte graphique {Math.round(n.gpuTemp)} °C</span>}</div>}
       </div>
+      <form className="live-block live-form" onSubmit={(e) => { e.preventDefault(); if (channel.changed && isLive) channel.save() }}>
+        <h3>Changer le titre ou le jeu</h3>
+        {live.twitch.connected ? (
+          <>
+            <ChannelFields channel={channel} current={live.twitch.game} />
+            <div className="live-actions">
+              <SaveChannel channel={channel} submit />
+              <span className="muted small">Ton live continue, rien n’est coupé.</span>
+            </div>
+            <SavedChannel channel={channel} />
+          </>
+        ) : <ConnectTwitch />}
+      </form>
       {live.source === 'obs' && isLive && (
         <div className="row-buttons">
           <button type="button" className="button button-sm" disabled={stop.busy} onClick={() => stop.run(() => send('POST', '/api/live/stop'))}>Arrêter le stream</button>

@@ -278,6 +278,10 @@ func fetch(ctx context.Context, c *Client, channel, userID string) (fetched, str
 		if out.Info.Tags == nil {
 			out.Info.Tags = []string{}
 		}
+		// Titre ou jeu changés pendant le live : la chaîne le dit tout de suite, la liste des lives plus tard.
+		if out.Live != nil && out.Info.Title != "" {
+			out.Live.Title, out.Live.GameName = out.Info.Title, out.Info.GameName
+		}
 	}
 
 	var vids []helixVideo

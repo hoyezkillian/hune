@@ -43,7 +43,7 @@ func fakeTwitch(t *testing.T) *httptest.Server {
 		w.Write([]byte(`{"data":[{"id":"42","login":"keywoz","display_name":"Keywoz","created_at":"2020-01-01T00:00:00Z"}]}`))
 	}))
 	mux.HandleFunc("/helix/streams", check(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"data":[{"id":"s1","title":"Malenia no hit","game_name":"ELDEN RING","viewer_count":37,"started_at":"2026-12-08T18:00:00Z","thumbnail_url":"https://x/{width}x{height}.jpg"}]}`))
+		w.Write([]byte(`{"data":[{"id":"s1","title":"Ancien titre","game_name":"Just Chatting","viewer_count":37,"started_at":"2026-12-08T18:00:00Z","thumbnail_url":"https://x/{width}x{height}.jpg"}]}`))
 	}))
 	mux.HandleFunc("/helix/channels", check(func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{"data":[{"title":"Malenia no hit","game_name":"ELDEN RING","tags":["Français"]}]}`))
@@ -68,6 +68,9 @@ func TestFetchAndStats(t *testing.T) {
 	}
 	if ov.Live == nil || ov.Live.ViewerCount != 37 || ov.Live.ThumbnailURL != "https://x/320x180.jpg" {
 		t.Fatalf("live : %+v", ov.Live)
+	}
+	if ov.Live.Title != "Malenia no hit" || ov.Live.GameName != "ELDEN RING" { // changés pendant le live
+		t.Fatalf("titre du live : %+v", ov.Live)
 	}
 	if len(ov.Vods) != 1 || ov.Vods[0].DurationSeconds != 9000 || len(ov.Schedule) != 0 {
 		t.Fatalf("vods/planning : %+v %+v", ov.Vods, ov.Schedule)
