@@ -37,8 +37,14 @@ type Source interface {
 	Run(ctx context.Context, id string) (message string, handled bool, err error)
 }
 
+// errShared : un autre logiciel a déjà cette touche. Le raccourci marche quand même.
+var errShared = errors.New("shared")
+
 type keyboard interface {
+	// Set remplace tous les raccourcis et rend ceux qui ne marchent pas, ou pas seuls (errShared).
 	Set(combos []Combo) map[Combo]error
+	// Tap appuie sur une touche à la place de l'utilisateur.
+	Tap(c Combo) error
 }
 
 // Row : une action, avec sa touche.
@@ -46,6 +52,7 @@ type Row struct {
 	Action
 	Keys    string `json:"keys"`
 	Error   string `json:"error"`   // touche refusée par Windows
+	Shared  bool   `json:"shared"`  // un autre logiciel s'en sert aussi : les deux réagissent
 	Missing bool   `json:"missing"` // introuvable pour l'instant : OBS fermé, scène supprimée
 }
 
@@ -141,7 +148,10 @@ func (m *Module) Run(ctx context.Context) {
 			}
 		case <-t.C:
 			m.mu.Lock()
-			again := len(m.failed) > 0 || !m.paused.IsZero() && time.Now().After(m.paused)
+			again := !m.paused.IsZero() && time.Now().After(m.paused)
+			for _, err := range m.failed {
+				again = again || err != errShared
+			}
 			m.mu.Unlock()
 			if again {
 				m.refresh()
@@ -243,7 +253,9 @@ func (m *Module) Overview(ctx context.Context) Overview {
 	row := func(a Action, missing bool) Row {
 		r := Row{Action: a, Keys: m.data.Keys[a.ID], Missing: missing}
 		if c, err := ParseCombo(r.Keys); err == nil && m.failed[c] != nil {
-			r.Error = m.failed[c].Error()
+			if r.Shared = m.failed[c] == errShared; !r.Shared {
+				r.Error = m.failed[c].Error()
+			}
 		}
 		return r
 	}
@@ -333,6 +345,21 @@ func (m *Module) Pause(on bool) {
 	m.refresh()
 }
 
+// Tap appuie sur une des touches F13 à F24, qui manquent sur les claviers : le logiciel d'un clavier de
+// jeu, qui demande d'appuyer sur la touche à donner à G1, peut ainsi la recevoir. Les raccourcis
+// sont coupés pendant ce temps : la touche ne doit rien lancer dans Hune.
+func (m *Module) Tap(key string) error {
+	c, err := ParseCombo(key)
+	if err != nil || c.Mods != 0 || c.VK < 0x7C || c.VK > 0x87 {
+		return errors.New("cette touche ne peut pas servir de raccourci")
+	}
+	if m.kb == nil {
+		return errors.New("les raccourcis clavier demandent Windows")
+	}
+	m.Pause(true)
+	return m.kb.Tap(c)
+}
+
 // Rename suit une action dont le nom change (scène renommée depuis Hune).
 func (m *Module) Rename(from, to string) {
 	m.mu.Lock()
@@ -401,6 +428,19 @@ func (m *Module) Routes(add func(string, http.HandlerFunc)) {
 			m.Pause(in.On)
 			w.WriteHeader(http.StatusNoContent)
 		}
+	})
+	add("POST /api/shortcuts/tap", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Key string `json:"key"`
+		}
+		if !httpx.Decode(w, r, 256, &in) {
+			return
+		}
+		if err := m.Tap(in.Key); err != nil {
+			httpx.Error(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	})
 	add("POST /api/shortcuts/deck", func(w http.ResponseWriter, r *http.Request) {
 		if err := m.deck.install(); err != nil {

@@ -9,7 +9,8 @@ import (
 func TestRealHotkeys(t *testing.T) {
 	got := make(chan Combo, 4)
 	kb := newKeyboard(func(c Combo) { got <- c })
-	other := newKeyboard(func(Combo) {})
+	both := make(chan Combo, 4)
+	other := newKeyboard(func(c Combo) { both <- c })
 	combo, err := ParseCombo("Ctrl+Shift+F20")
 	if err != nil {
 		t.Fatal(err)
@@ -17,17 +18,17 @@ func TestRealHotkeys(t *testing.T) {
 	if failed := kb.Set([]Combo{combo}); len(failed) != 0 {
 		t.Fatalf("refusé : %v", failed)
 	}
-	if other.Set([]Combo{combo})[combo] == nil {
-		t.Fatal("déjà pris, mais accepté une seconde fois")
+	if err := other.Set([]Combo{combo})[combo]; err != errShared {
+		t.Fatalf("déjà pris par un autre logiciel : %v", err)
 	}
 
-	keybd := user32.NewProc("keybd_event")
 	press := func() {
 		for _, k := range []uintptr{0x11, 0x10, uintptr(combo.VK)} {
-			keybd.Call(k, 0, 0, 0)
+			procKeybdEvent.Call(k, 0, 0, 0)
 		}
+		time.Sleep(60 * time.Millisecond) // un vrai doigt reste au moins ce temps-là
 		for _, k := range []uintptr{uintptr(combo.VK), 0x10, 0x11} {
-			keybd.Call(k, 0, 2, 0) // KEYEVENTF_KEYUP
+			procKeybdEvent.Call(k, 0, 2, 0) // KEYEVENTF_KEYUP
 		}
 	}
 	press()
@@ -39,6 +40,12 @@ func TestRealHotkeys(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("l’appui n’est pas arrivé")
 	}
+	select {
+	case <-both: // touche partagée : l'autre logiciel réagit aussi
+	case <-time.After(3 * time.Second):
+		t.Fatal("la touche partagée n’est pas arrivée")
+	}
+	other.Set(nil)
 
 	kb.Set(nil)
 	press()
@@ -51,4 +58,40 @@ func TestRealHotkeys(t *testing.T) {
 		t.Fatalf("devrait être libre : %v", failed)
 	}
 	other.Set(nil)
+}
+
+// Des touches seules, F12 comprise : Windows la refuse souvent, Hune la reçoit quand même, une seule fois.
+func TestAnyKeyAlone(t *testing.T) {
+	got := make(chan Combo, 8)
+	kb := newKeyboard(func(c Combo) { got <- c })
+	var all []Combo
+	for _, s := range []string{"F4", "F12", "F13", "MediaPlay", "Key222"} {
+		c, err := ParseCombo(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		all = append(all, c)
+	}
+	if failed := kb.Set(all); len(failed) != 0 {
+		t.Fatalf("refusé : %v", failed)
+	}
+	defer kb.Set(nil)
+	time.Sleep(50 * time.Millisecond)
+	for _, want := range all {
+		if err := kb.Tap(want); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case c := <-got:
+			if c != want {
+				t.Fatalf("%+v au lieu de %+v", c, want)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatalf("%+v n’est pas arrivée", want)
+		}
+	}
+	time.Sleep(200 * time.Millisecond)
+	if len(got) != 0 {
+		t.Fatalf("appuis en trop : %d", len(got))
+	}
 }

@@ -22,14 +22,17 @@ func TestParseCombo(t *testing.T) {
 		"Num4":             {0, 0x64},
 		"Alt+PageUp":       {modAlt, 0x21},
 		"Ctrl+Alt+Shift+2": {modCtrl | modAlt | modShift, '2'},
+		// Toutes les touches conviennent, même celles qui servent ailleurs : la page prévient.
+		"F4": {0, 0x73}, "F12": {0, 0x7B}, "A": {0, 'A'}, "Space": {0, 0x20}, "Enter": {0, 0x0D}, "Ctrl+C": {modCtrl, 'C'}, "Alt+F4": {modAlt, 0x73},
+		"Ctrl+Alt+0": {modCtrl | modAlt, '0'}, "MediaPlay": {0, 0xB3}, "Key222": {0, 222}, "Ctrl+Key186": {modCtrl, 186},
 	} {
 		if got, err := ParseCombo(s); err != nil || got != want {
 			t.Errorf("%s : %+v %v", s, got, err)
 		}
 	}
 	for _, s := range []string{
-		"", "A", "Shift+A", "Space", "Ctrl+", "Ctrl", "F12", "Ctrl+F12", "F25", "F01", "Ctrl+C", "Alt+F4", "Ctrl+é", "Shift+Ctrl+1", "Win+A", "Shift+Num1",
-		"Ctrl+Alt+0", "Ctrl+Alt+E", // AltGr : @ et € sur un clavier français
+		"", "Ctrl+", "Ctrl", "F25", "F01", "Ctrl+é", "Shift+Ctrl+1", "Win+A", "Shift+Num1", "Ctrl+Alt+Delete",
+		"Key1", "Key27", "Key17", "Key65", "Key13", "Key123", "Key0186", "Key300", "Key-1", "Key", // souris, Échap, Ctrl, ou un autre nom existe
 	} {
 		if c, err := ParseCombo(s); err == nil {
 			t.Errorf("%q accepté : %+v", s, c)
@@ -62,7 +65,9 @@ func (f *fakeSource) Run(_ context.Context, id string) (string, bool, error) {
 	return "affichée", true, nil
 }
 
-type fakeKeyboard struct{ set []Combo }
+type fakeKeyboard struct{ set, taps []Combo }
+
+func (k *fakeKeyboard) Tap(c Combo) error { k.taps = append(k.taps, c); return nil }
 
 func (k *fakeKeyboard) Set(c []Combo) map[Combo]error {
 	k.set = c
@@ -73,6 +78,15 @@ func (k *fakeKeyboard) Set(c []Combo) map[Combo]error {
 		}
 	}
 	return failed
+}
+
+func TestSharedKeyIsNotAnError(t *testing.T) {
+	m, _, _ := newTest(t, &fakeSource{names: []string{"Jeu"}})
+	m.data.Keys["scene:Jeu"] = "F4"
+	m.failed = map[Combo]error{{0, 0x73}: errShared}
+	if r := m.Overview(t.Context()).Actions[0]; !r.Shared || r.Error != "" {
+		t.Fatalf("%+v", r)
+	}
 }
 
 func newTest(t *testing.T, src Source) (*Module, *fakeKeyboard, string) {
@@ -95,7 +109,7 @@ func TestKeysAreSavedCheckedAndRenamed(t *testing.T) {
 	if err := set("scene:Pause", "F13"); err == nil || !strings.Contains(err.Error(), "Jeu") {
 		t.Fatalf("touche en double : %v", err)
 	}
-	if set("scene:Inconnue", "F14") == nil || set("scene:Pause", "A") == nil {
+	if set("scene:Inconnue", "F14") == nil || set("scene:Pause", "Shift+Num1") == nil {
 		t.Fatal("raccourci invalide accepté")
 	}
 	// Échanger deux raccourcis d'un coup
@@ -106,6 +120,13 @@ func TestKeysAreSavedCheckedAndRenamed(t *testing.T) {
 		t.Fatalf("%+v", rows)
 	}
 
+	// Hune appuie sur F13 pour le logiciel du clavier : ses propres raccourcis sont coupés avant.
+	if m.Tap("A") == nil || m.Tap("Ctrl+F13") == nil || m.Tap("F12") == nil || len(kb.taps) != 0 {
+		t.Fatal("seules F13 à F24 peuvent être envoyées")
+	}
+	if err := m.Tap("F13"); err != nil || len(kb.taps) != 1 || len(kb.set) != 0 {
+		t.Fatalf("%v %v %v", err, kb.taps, kb.set)
+	}
 	m.Pause(true)
 	if len(kb.set) != 0 {
 		t.Fatal("les raccourcis devraient être coupés")

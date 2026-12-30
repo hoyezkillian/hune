@@ -4,6 +4,7 @@ import (
 	"errors"
 	"runtime"
 	"sync"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -16,6 +17,8 @@ var (
 	procGetMessage       = user32.NewProc("GetMessageW")
 	procPeekMessage      = user32.NewProc("PeekMessageW")
 	procPostThreadMsg    = user32.NewProc("PostThreadMessageW")
+	procGetAsyncKeyState = user32.NewProc("GetAsyncKeyState")
+	procKeybdEvent       = user32.NewProc("keybd_event")
 )
 
 const (
@@ -82,6 +85,7 @@ func (k *winKeyboard) loop(press func(Combo), ready chan struct{}) {
 	procPeekMessage.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0, 0) // crée la file de messages du thread
 	close(ready)
 
+	stop := func() {}
 	var active []Combo // l'identifiant d'un raccourci est sa place dans la liste + 1
 	for {
 		r, _, _ := procGetMessage.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
@@ -98,20 +102,84 @@ func (k *winKeyboard) loop(press func(Combo), ready chan struct{}) {
 			for i := range active {
 				procUnregisterHotKey.Call(0, uintptr(i+1))
 			}
+			stop()
 			active = req.combos
+			var watched []Combo
 			failed := map[Combo]error{}
 			for i, c := range active {
 				ok, _, err := procRegisterHotKey.Call(0, uintptr(i+1), uintptr(c.Mods|modNoRepeat), uintptr(c.VK))
 				if ok != 0 {
 					continue
 				}
-				if errors.Is(err, errorTaken) {
-					failed[c] = errors.New("un autre logiciel utilise déjà ce raccourci")
-				} else {
-					failed[c] = errors.New("Windows refuse ce raccourci")
+				if c.VK != vkF12 {
+					if !errors.Is(err, errorTaken) {
+						failed[c] = errors.New("Windows refuse ce raccourci")
+						continue
+					}
+					failed[c] = errShared
 				}
+				watched = append(watched, c)
 			}
+			stop = watch(watched, press)
 			req.done <- failed
 		}
 	}
+}
+
+// watch : pour les touches que Windows ne veut pas donner (F12, ou déjà prise par un autre logiciel),
+// demande à Windows, 100 fois par seconde, si ces touches-là, et aucune autre, sont enfoncées.
+// Elles gardent aussi leur effet habituel.
+func watch(combos []Combo, press func(Combo)) (stop func()) {
+	if len(combos) == 0 {
+		return func() {}
+	}
+	quit := make(chan struct{})
+	go func() {
+		t := time.NewTicker(10 * time.Millisecond)
+		defer t.Stop()
+		was := make([]bool, len(combos))
+		for i, c := range combos {
+			was[i] = held(c.VK) // déjà enfoncée : ce n'est pas un nouvel appui
+		}
+		for {
+			select {
+			case <-quit:
+				return
+			case <-t.C:
+			}
+			for i, c := range combos {
+				now := held(c.VK)
+				if now && !was[i] && mods() == c.Mods {
+					press(c)
+				}
+				was[i] = now
+			}
+		}
+	}()
+	var once sync.Once
+	return func() { once.Do(func() { close(quit) }) }
+}
+
+func held(vk uint32) bool {
+	r, _, _ := procGetAsyncKeyState.Call(uintptr(vk))
+	return r&0x8000 != 0
+}
+
+const modWin = 0x8
+
+func mods() uint32 {
+	var out uint32
+	for _, m := range []struct{ vk, bit uint32 }{{0x11, modCtrl}, {0x12, modAlt}, {0x10, modShift}, {0x5B, modWin}, {0x5C, modWin}} {
+		if held(m.vk) {
+			out |= m.bit
+		}
+	}
+	return out
+}
+
+func (k *winKeyboard) Tap(c Combo) error {
+	procKeybdEvent.Call(uintptr(c.VK), 0, 0, 0)
+	time.Sleep(60 * time.Millisecond)
+	procKeybdEvent.Call(uintptr(c.VK), 0, 2, 0) // KEYEVENTF_KEYUP
+	return nil
 }
