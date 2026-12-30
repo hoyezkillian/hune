@@ -110,7 +110,13 @@ describe('tout le reste, demandé en une phrase', () => {
 
   it('lit une touche et trouve son action', () => {
     expect(readKeys('mets alt ctrl F9 pour le live')?.keys).toBe('Ctrl+Alt+F9')
+    expect(readKeys('mets F12 pour le live')?.keys).toBe('F12')
     expect(readKeys('mets un raccourci pour le live')).toBeNull()
+    // Une touche qui sert partout demande un accord ; F12, non.
+    expect(understand('mets le raccourci ctrl + c pour le panneau', ctx).asks[0].confirm?.button).toBe('La prendre quand même')
+    expect(understand('mets la touche F12 pour le panneau', ctx).asks[0].confirm).toBeUndefined()
+    for (const g of ['mets la touche G1 pour la scène Pause', 'utilise mes touches G3', 'use key G2 for the panel']) expect(understand(g, ctx).asks.map((a) => a.id), g).toEqual(['ask-g-keys'])
+    expect(understand('lance un jeu avec le clavier G915', ctx).asks.map((a) => a.id)).not.toContain('ask-g-keys')
     const { actions } = demoShortcuts.state
     expect(shortcutFor('panneau', actions)?.id).toBe('panel:toggle')
     expect(shortcutFor('couper micro', actions)?.id).toBe('sound:Micro')

@@ -49,7 +49,7 @@ describe('profils', () => {
   })
 
   it('ne répète aucun bloc de la vue d’ensemble', () => {
-    for (const p of profiles) expect(new Set(p.widgets).size).toBe(p.widgets.length)
+    for (const p of profiles) expect(new Set(layoutFor(p).map((w) => w.id)).size).toBe(layoutFor(p).length)
   })
 
   it('range la vue d’ensemble, sauf si la personne l’a déjà fait', () => {

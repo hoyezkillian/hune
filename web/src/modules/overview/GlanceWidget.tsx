@@ -1,5 +1,5 @@
-// « En un coup d'œil » : le plus urgent sur un bloc clair, deux jauges rondes et quatre pastilles.
-import type { CSSProperties, ReactNode } from 'react'
+// « En un coup d'œil » : le plus urgent sur un bloc clair, deux jauges rondes et, si on veut, quatre pastilles.
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { IconGamepad, IconHome, IconShield, IconTwitch } from '../../components/icons'
 import { useGaming } from '../../core/api'
 import { agree, formatGb, formatUptime, levelFor, pct } from '../../core/format'
@@ -40,22 +40,29 @@ export function GlanceWidget({ machines, metrics, reports, todo, twitch, now }: 
   machines: Machine[]; metrics: Record<string, Metrics>; reports: SecurityReport[]; todo: Attention[]; twitch: TwitchOverview | null; now: Date
 }) {
   const block = useBlock()
+  const [all, setAll] = useState(false) // toute la liste de ce qui est à vérifier
   const games = useGaming().data
   const pc = machines.find((m) => !m.server) ?? machines[0]
   const m = pc && metrics[pc.id]
-  const first = todo.find((t) => t.level !== 'ok')
+  const problems = todo.filter((t) => t.level !== 'ok')
+  const first = problems[0]
   const total = m?.disks.reduce((sum, d) => sum + d.totalGb, 0) ?? 0
   const used = m?.disks.reduce((sum, d) => sum + d.usedGb, 0) ?? 0
   const memory = m ? pct(m.ramUsedGb, m.ramTotalGb) : 0
   const worst = reports.map((r) => r.detection.risk).sort((a, b) => b.score - a.score)[0]
   const [liveValue, liveLabel] = liveTile(twitch, now)
   return (
-    <div className="glance">
+    <div className="glance" data-anchor="glance">
       {block.shows('urgent') && (
         <section className="glance-first">
           <span>{first ? 'À regarder en premier' : 'Rien d’urgent'}</span>
-          <b>{first ? first.text : 'Tout est en ordre, profite.'}</b>
-          <a className="button" href={first ? first.href : '#/gaming'}>{first ? 'Voir' : 'Trouver un jeu'}</a>
+          {all && problems.length > 1 ? (
+            <ul>{problems.map((t) => <li key={t.where + t.text}><a href={t.href}>{t.text}</a></li>)}</ul>
+          ) : <b>{first ? first.text : 'Tout est en ordre, profite.'}</b>}
+          {first && <div className="glance-acts">
+            {!all && <a className="button" href={first.href}>Voir</a>}
+            {problems.length > 1 && <button type="button" className="button" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Réduire' : agree(problems.length - 1, `Et ${problems.length - 1} autre(s)`)}</button>}
+          </div>}
         </section>
       )}
       {block.shows('disk') && <Ring percent={pct(used, total)} value={m ? formatGb(Math.max(0, total - used)) : '…'} label="libres sur ton PC" href="#/care" />}

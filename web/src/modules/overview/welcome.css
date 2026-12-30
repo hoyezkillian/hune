@@ -15,11 +15,14 @@
 .greet-sea .lookout svg { left: 44%; }
 .greet-sea .lookout-eyes rect { fill: var(--panel); }
 
-.glance { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); min-width: 0; }
+.glance { scroll-margin-top: calc(var(--bar-page, 0px) + 20px); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); min-width: 0; }
 .glance-first { display: flex; flex-direction: column; grid-column: span 2; align-items: flex-start; gap: 6px; padding: 24px 28px; border-radius: var(--radius); background: var(--fg); color: var(--bg); box-shadow: var(--lift); }
 .glance-first > span { font-size: 14px; opacity: .8; }
 .glance-first > b { font-size: 24px; line-height: 1.2; letter-spacing: -.03em; overflow-wrap: anywhere; }
-.app .glance-first .button:not(.button-primary) { margin-top: auto; border-color: transparent; background: var(--bg); color: var(--fg); box-shadow: none; }
+.glance-first ul { display: grid; gap: 9px; width: 100%; margin: 4px 0 12px; padding: 0; list-style: none; }
+.glance-first li a { color: inherit; font-size: 15px; line-height: 1.35; text-underline-offset: 3px; }
+.glance-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 8px; }
+.app .glance-first .button:not(.button-primary) { border-color: transparent; background: var(--bg); color: var(--fg); box-shadow: none; }
 .ring-card { display: grid; place-items: center; align-content: center; gap: 10px; padding: 18px 12px; font-size: 14px; text-align: center; text-decoration: none; }
 .gauge-ring { display: grid; place-items: center; width: 132px; height: 132px; border-radius: 50%; background: radial-gradient(closest-side, var(--panel) 78%, transparent 79%), conic-gradient(var(--tone, var(--fg)) var(--v), var(--panel-2) 0); }
 .gauge-ring.is-warning { --tone: var(--warn); }

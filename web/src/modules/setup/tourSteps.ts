@@ -89,7 +89,7 @@ const stops = {
   yours: {
     id: 'yours', route: 'overview', area: '#contenu .page-head', button: '[data-opens="customize"]',
     title: 'Cette page est à toi', text: 'Ce bouton te laisse déplacer, ajouter ou retirer chaque bloc.',
-    say: 'Cache le bloc Disques',
+    say: 'Ajoute le bloc Horloge',
   },
   settings: {
     id: 'settings', route: 'overview', area: '.topbar a[href="#/settings"]', button: '.topbar a[href="#/settings"]',

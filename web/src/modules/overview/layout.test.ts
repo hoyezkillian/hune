@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultBoard, defaultLayout, dropWidget, moveWidget, packWidgets, parseBoard, placeWidget, pulledSize, resizeWidget, toggleWidget, writeBoard, writeLayout, type Board, type Placed } from './layout'
+import { defaultBoard, defaultLayout, dropWidget, freshWidget, moveWidget, packWidgets, parseBoard, placeWidget, pulledSize, resizeWidget, starters, toggleWidget, writeBoard, writeLayout, type Board, type Placed } from './layout'
 
 const glance: Placed = { id: 'glance', w: 5, h: 1 }
 const parseLayout = (raw: string | null) => parseBoard(raw).widgets
@@ -59,12 +59,12 @@ describe('free sizes and options', () => {
 
   it('reads the two sizes of the previous version', () => {
     const v2 = JSON.stringify({ version: 2, widgets: [{ id: 'start', size: 'full' }, { id: 'brief', size: 'half' }, { id: 'todo', size: 'full' }] })
-    expect(parseBoard(v2)).toEqual({ ...defaultBoard(), widgets: [glance, { id: 'brief', w: 1, h: 1 }, { id: 'todo', w: 2, h: 1 }] })
+    expect(parseBoard(v2)).toEqual({ ...defaultBoard(), cols: 0, widgets: [glance, { id: 'brief', w: 1, h: 1 }, { id: 'todo', w: 2, h: 1 }] })
   })
 
   it('ignores broken values without losing the page', () => {
     const raw = JSON.stringify({ version: 3, widgets: [{ id: 'todo', w: 99, h: -1 }], space: 'huge', cols: 40, options: { nope: { title: 'x' }, todo: { title: 4, tint: 'red', count: 7, hide: 'a', flip: [1, 'where'] } } })
-    expect(parseBoard(raw)).toEqual({ ...defaultBoard(), widgets: [glance, { id: 'todo', w: 1, h: 1 }], options: { todo: { flip: ['where'] } } })
+    expect(parseBoard(raw)).toEqual({ ...defaultBoard(), cols: 0, widgets: [glance, { id: 'todo', w: 1, h: 1 }], options: { todo: { flip: ['where'] } } })
   })
 
   it('gives « En un coup d’œil » once to an older page, then respects its removal', () => {
@@ -73,6 +73,21 @@ describe('free sizes and options', () => {
     expect(next.widgets.map((x) => x.id)).toEqual(['brief', 'glance'])
     const without = { ...next, widgets: next.widgets.slice(0, 1) }
     expect(parseBoard(writeBoard(without))).toEqual(without)
+  })
+
+  it('replaces the crowded first pages nobody touched, and only those', () => {
+    const ids = ['glance', 'modes', 'gaming', 'todo', 'tidy', 'machines', 'disks', 'risk', 'savings', 'scam'] as const
+    const v4 = { version: 4, widgets: ids.map(freshWidget), options: {}, space: 'normal', cols: 0 }
+    expect(parseBoard(JSON.stringify(v4))).toEqual({ ...defaultBoard(), widgets: starters.games })
+    expect(parseBoard(JSON.stringify({ ...v4, space: 'airy' })).widgets).toHaveLength(10)
+    const guide = ['start', 'brief', 'todo', 'alerts', 'modes', 'tidy', 'risk', 'disks', 'machines', 'savings', 'scam'] as const
+    expect(parseBoard(JSON.stringify({ version: 3, widgets: guide.map(freshWidget) }))).toEqual(defaultBoard())
+  })
+
+  it('keeps the four tiles on a page arranged when they were always shown', () => {
+    const v4 = (flip?: string[]) => JSON.stringify({ version: 4, widgets: [glance], options: flip ? { glance: { flip } } : {} })
+    expect(parseBoard(v4()).options).toEqual({ glance: { flip: ['tiles'] } })
+    expect(parseBoard(v4(['tiles'])).options).toEqual({ glance: {} })
   })
 
   it('packs a tall block next to two small ones', () => {

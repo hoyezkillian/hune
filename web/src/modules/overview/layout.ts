@@ -3,7 +3,7 @@
 // Le choix est gardé dans le navigateur (localStorage) : rien à régler côté agent.
 // Logique séparée de l'affichage pour pouvoir la tester (layout.test.ts).
 
-import { parseOptions, type AllOptions } from './blockOptions'
+import { flipIn, parseOptions, type AllOptions } from './blockOptions'
 
 export type WidgetId =
   | 'glance' | 'start' | 'brief' | 'machines' | 'risk' | 'disks' | 'alerts' | 'todo'
@@ -22,31 +22,29 @@ export interface WidgetInfo {
   hint: string
   /** Largeur de départ, en colonnes */
   w: number
-  /** Affiché tant que l'utilisateur n'a rien changé */
-  byDefault: boolean
 }
 
 export const catalog: WidgetInfo[] = [
-  { id: 'glance', name: 'En un coup d’œil', hint: 'Le plus urgent, ta place libre et ta mémoire en jauges.', w: MAX_W, byDefault: true },
-  { id: 'start', name: 'Par où commencer', hint: 'Tout ce que Hune peut faire pour toi.', w: MAX_W, byDefault: false },
-  { id: 'brief', name: 'Brief du matin', hint: 'Ta journée en quelques lignes : sécurité, PC, lives et jeux.', w: 2, byDefault: true },
-  { id: 'todo', name: 'À traiter', hint: 'Ce qui demande ton attention, tous modules confondus.', w: 1, byDefault: true },
-  { id: 'alerts', name: 'Alertes récentes', hint: 'Les derniers événements de sécurité.', w: 1, byDefault: true },
-  { id: 'modes', name: 'Modes', hint: 'Jeu, Travail ou Soirée : un clic, et ton PC est prêt.', w: 1, byDefault: true },
-  { id: 'tidy', name: 'Tout ranger', hint: 'Ce qui traîne à l’écran, à ranger en un clic.', w: 1, byDefault: true },
-  { id: 'risk', name: 'Score de risque', hint: 'Le niveau de risque de chaque machine, de 0 à 100.', w: 1, byDefault: true },
-  { id: 'disks', name: 'Espace disque', hint: 'Ce qu’il reste sur chaque disque.', w: 1, byDefault: true },
-  { id: 'machines', name: 'Machines', hint: 'Processeur et mémoire de chaque machine, en direct.', w: 2, byDefault: true },
-  { id: 'savings', name: 'Tu as économisé', hint: 'Les applis et les onglets que Hune t’évite d’ouvrir.', w: 1, byDefault: true },
-  { id: 'scam', name: 'C’est une arnaque ?', hint: 'Un message louche ? Colle-le ici avant de cliquer.', w: 1, byDefault: true },
-  { id: 'live', name: 'Stream', hint: 'Ton live en cours ou le prochain prévu.', w: 1, byDefault: false },
-  { id: 'gaming', name: 'Semaine de jeu', hint: 'Ton temps de jeu jour par jour.', w: 1, byDefault: false },
-  { id: 'backups', name: 'Sauvegardes', hint: 'L’état de tes sauvegardes planifiées.', w: 1, byDefault: false },
-  { id: 'shortcuts', name: 'Raccourcis', hint: 'Les actions les plus courantes, en un clic.', w: 1, byDefault: false },
-  { id: 'clock', name: 'Horloge', hint: 'L’heure et la date, en grand.', w: 1, byDefault: false },
-  { id: 'note', name: 'Pense-bête', hint: 'Une note rapide, gardée sur ce PC.', w: 1, byDefault: false },
-  { id: 'reminders', name: 'Rappels', hint: 'Ce que Hune te rappellera, et quand.', w: 1, byDefault: false },
-  { id: 'links', name: 'Mes liens', hint: 'Tes sites préférés, ouverts en un clic.', w: 1, byDefault: false },
+  { id: 'glance', name: 'En un coup d’œil', hint: 'Le plus urgent, ta place libre et ta mémoire en jauges.', w: MAX_W },
+  { id: 'start', name: 'Par quoi commencer', hint: 'Six choses à faire tout de suite, en un clic.', w: MAX_W },
+  { id: 'brief', name: 'Brief du matin', hint: 'Ta journée en quelques lignes : sécurité, PC, lives et jeux.', w: 2 },
+  { id: 'todo', name: 'À traiter', hint: 'Ce qui demande ton attention, tous modules confondus.', w: 1 },
+  { id: 'alerts', name: 'Alertes récentes', hint: 'Les derniers événements de sécurité.', w: 1 },
+  { id: 'modes', name: 'Modes', hint: 'Jeu, Travail ou Soirée : un clic, et ton PC est prêt.', w: 1 },
+  { id: 'tidy', name: 'Tout ranger', hint: 'Ce qui traîne à l’écran, à ranger en un clic.', w: 1 },
+  { id: 'risk', name: 'Score de risque', hint: 'Le niveau de risque de chaque machine, de 0 à 100.', w: 1 },
+  { id: 'disks', name: 'Espace disque', hint: 'Ce qu’il reste sur chaque disque.', w: 1 },
+  { id: 'machines', name: 'Machines', hint: 'Processeur et mémoire de chaque machine, en direct.', w: 2 },
+  { id: 'savings', name: 'Tu as économisé', hint: 'Les applis et les onglets que Hune t’évite d’ouvrir.', w: 1 },
+  { id: 'scam', name: 'C’est une arnaque ?', hint: 'Un message louche ? Colle-le ici avant de cliquer.', w: 1 },
+  { id: 'live', name: 'Stream', hint: 'Ton live en cours ou le prochain prévu.', w: 1 },
+  { id: 'gaming', name: 'Semaine de jeu', hint: 'Ton temps de jeu jour par jour.', w: 1 },
+  { id: 'backups', name: 'Sauvegardes', hint: 'L’état de tes sauvegardes planifiées.', w: 1 },
+  { id: 'shortcuts', name: 'Raccourcis', hint: 'Les actions les plus courantes, en un clic.', w: 1 },
+  { id: 'clock', name: 'Horloge', hint: 'L’heure et la date, en grand.', w: 1 },
+  { id: 'note', name: 'Pense-bête', hint: 'Une note rapide, gardée sur ce PC.', w: 1 },
+  { id: 'reminders', name: 'Rappels', hint: 'Ce que Hune te rappellera, et quand.', w: 1 },
+  { id: 'links', name: 'Mes liens', hint: 'Tes sites préférés, ouverts en un clic.', w: 1 },
 ]
 
 export interface Placed extends Size { id: WidgetId }
@@ -62,9 +60,19 @@ export const STORAGE_KEY = 'hune-overview-layout'
 /** Un bloc à sa taille de départ */
 export const freshWidget = (id: WidgetId): Placed => ({ id, w: catalog.find((c) => c.id === id)?.w ?? 1, h: 1 })
 
-export const defaultLayout = (): Placed[] => catalog.filter((w) => w.byDefault).map(({ id }) => freshWidget(id))
+/**
+ * La page de départ, selon la réponse à « Tu fais quoi avec ton PC ? ». Quatre blocs, pas plus : on doit
+ * comprendre par quoi commencer en arrivant. Le reste s'ajoute avec « Personnaliser ».
+ */
+const starter = (left: WidgetId, right: WidgetId): Placed[] =>
+  [freshWidget('start'), freshWidget('glance'), freshWidget(left), freshWidget(right)]
+export const starters = {
+  games: starter('modes', 'gaming'), stream: starter('live', 'modes'), work: starter('modes', 'tidy'), all: starter('modes', 'tidy'),
+}
 
-export const defaultBoard = (): Board => ({ widgets: defaultLayout(), options: {}, space: 'normal', cols: 0 })
+export const defaultLayout = (): Placed[] => starters.all.map((w) => ({ ...w }))
+
+export const defaultBoard = (): Board => ({ widgets: defaultLayout(), options: {}, space: 'normal', cols: 2 }) // deux colonnes : pas de trou, quelle que soit la place
 
 const known = new Set<string>(catalog.map((w) => w.id))
 
@@ -73,10 +81,18 @@ const SLIMMED: readonly WidgetId[] = ['tidy', 'modes', 'savings', 'scam']
 // L'ancien rangement par défaut : jamais touché, il laisse la place au nouveau.
 const OLD_DEFAULT = 'start,brief,tidy,modes,savings,machines,risk,disks,alerts,todo,scam'
 
+// Les pages de départ d'avant la version 5, bien plus chargées : jamais touchées, elles laissent aussi la place.
+const CROWDED: Record<string, keyof typeof starters> = {
+  'glance,brief,todo,alerts,modes,tidy,risk,disks,machines,savings,scam': 'all',
+  'glance,modes,gaming,todo,tidy,machines,disks,risk,savings,scam': 'games',
+  'glance,brief,live,todo,machines,modes,gaming,tidy,disks,savings,scam': 'stream',
+  'glance,brief,todo,backups,tidy,modes,disks,risk,savings,scam': 'work',
+}
+
 const whole = (v: unknown, max: number, fallback: number) =>
   typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= max ? v : fallback
 
-export const writeBoard = (board: Board) => JSON.stringify({ version: 4, ...board })
+export const writeBoard = (board: Board) => JSON.stringify({ version: 5, ...board })
 
 /** Écrit un simple rangement, sans autre réglage. */
 export const writeLayout = (widgets: Placed[]) => writeBoard({ ...defaultBoard(), widgets })
@@ -85,6 +101,7 @@ export const writeLayout = (widgets: Placed[]) => writeBoard({ ...defaultBoard()
  * Relit la page enregistrée ; tout ce qui est inconnu ou en double est ignoré.
  * Les versions 1 (simple liste) et 2 n'avaient que deux tailles : « half » et « full ».
  * Avant la 4, « En un coup d'œil » n'existait pas : il prend la place du guide, qui était là d'office.
+ * Avant la 5, la page de départ montrait tout, et les quatre pastilles étaient affichées d'office.
  */
 export function parseBoard(raw: string | null): Board {
   const fallback = defaultBoard()
@@ -112,12 +129,24 @@ export function parseBoard(raw: string | null): Board {
       const guide = widgets.findIndex((x) => x.id === 'start')
       widgets.splice(Math.max(0, guide), guide < 0 ? 0 : 1, freshWidget('glance'))
     }
-    return {
+    const board: Board = {
       widgets,
       options: parseOptions(saved.options, known),
       space: spaces.find((x) => x === saved.space) ?? 'normal',
       cols: colChoices.find((x) => x === saved.cols) ?? 0,
     }
+    if (Number(saved.version) >= 5) return board
+    const crowded = CROWDED[widgets.map((x) => x.id).join()]
+    const untouched = Object.keys(board.options).length === 0 && board.space === 'normal' && board.cols === 0
+      && widgets.every((x) => x.h === 1 && x.w === freshWidget(x.id).w)
+    if (crowded && untouched) return { ...defaultBoard(), widgets: starters[crowded].map((w) => ({ ...w })) }
+    // Page rangée à la main avec les pastilles : elles restent.
+    if (Number(saved.version) === 4 && widgets.some((x) => x.id === 'glance')) {
+      const flip = flipIn(board.options.glance?.flip, 'tiles')
+      const { flip: _old, ...rest } = board.options.glance ?? {}
+      board.options = { ...board.options, glance: { ...rest, ...(flip && { flip }) } }
+    }
+    return board
   } catch {
     return fallback
   }

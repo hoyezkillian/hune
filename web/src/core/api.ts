@@ -627,6 +627,8 @@ export const saveShortcuts = async (keys: Record<string, string>) => (isLive ? s
 export const pauseShortcuts = async (on: boolean) => { if (isLive) await send('POST', '/api/shortcuts/pause', { on }) }
 /** Fait une action de raccourci, et dit ce qui s'est passé */
 export const runShortcut = async (id: string) => (isLive ? (await send<{ message: string }>('POST', '/api/shortcuts/run', { id })).message : demoPanel.run(id))
+/** Hune appuie sur F13 à F24 à la place de la personne, pour le logiciel de son clavier. */
+export const tapKey = async (key: string) => { if (isLive) await send('POST', '/api/shortcuts/tap', { key }) }
 export const installDeckPlugin = () => send('POST', '/api/shortcuts/deck')
 
 // ── Parler à l'Assistant ──────────────────────────────────

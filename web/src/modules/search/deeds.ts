@@ -15,6 +15,7 @@ import { modeInfo } from '../modes/modes'
 import { siteAddress, siteName } from '../overview/siteLinks'
 import { dayText, repeatText } from '../reminders/when'
 import type { Corner } from '../stream/mini'
+import { warnKeys } from '../stream/keys'
 import { moveBeside, moveTo } from '../stream/sceneOrder'
 import type { Ask, AskContext, Understood } from './asks'
 import type { IconName } from './commands'
@@ -253,6 +254,10 @@ export function readKeys(raw: string): { keys: string; rest: string } | null {
 const shortcut: Reader = (raw, ctx) => {
   if (!ctx.panel) return null
   const key = readKeys(raw)
+  // « mets la touche G1 pour la scène Pause » : Windows ne connaît pas ces touches
+  if (!key && /(?<![\p{L}\d])(?:touches?|raccourcis?|keys?|shortcuts?)\s+g\s?\d{1,2}(?![\p{L}\d])/iu.test(raw)) {
+    return { ...one(make('g-keys', 'Utiliser mes touches G1, G2, G3…', 'La marche à suivre, à faire une seule fois', 'twitch', { do: 'go', route: 'stream', anchors: ['g-keys', 'shortcuts'] }, { replaces: ['g-keys'] })), note: 'Le logiciel de ton clavier doit d’abord leur donner un nom.' }
+  }
   const s = said(key?.rest ?? raw)
   // « mets ctrl + maj + h pour le panneau »
   const about = (!!key && /(?<!\p{L})(?:pour|sur|for|to)(?!\p{L})/iu.test(key.rest)) || !!s.eat(words('raccourci raccourcis touche touches shortcut hotkey key keys clavier keyboard'))
@@ -266,7 +271,9 @@ const shortcut: Reader = (raw, ctx) => {
   s.eat(words('raccourci raccourcis touche touches shortcut hotkey key keys clavier keyboard')); s.eat(ON); s.eat(words('ouvrir open assigne assigner attribue associe assign bind'))
   const what = s.rest.filter((w) => !['le', 'la', 'un', 'une', 'de', 'du', 'pour', 'sur', 'a', 'the', 'for', 'of', 'to', 'my', 'mon', 'ma', 'd', 'l'].includes(w)).join(' ')
   if (!what) return note('Pour faire quoi ? Par exemple : « mets le raccourci Ctrl + Maj + H pour le panneau ».')
-  return one(make('key', `Mettre un raccourci : ${key.keys.replace('Shift', 'Maj').replaceAll('+', ' + ')}`, `Pour : ${what}`, 'twitch', { do: 'key', what, keys: key.keys }, { replaces: ['shortcuts'] }))
+  return one(make('key', `Mettre un raccourci : ${key.keys.replace('Shift', 'Maj').replaceAll('+', ' + ')}`, `Pour : ${what}`, 'twitch', { do: 'key', what, keys: key.keys }, {
+    ...(warnKeys(key.keys) && sure(warnKeys(key.keys), 'La prendre quand même')), replaces: ['shortcuts'],
+  }))
 }
 
 /** L'action de raccourci qu'on veut dire : « le panneau », « couper mon micro », « la scène Pause ». */

@@ -2,7 +2,7 @@
 // vue d'ensemble. Rien n'est supprimé : tout se change ensuite dans les Réglages.
 import { moduleIds, type ModuleId } from '../../core/menu'
 import type { PaletteId } from '../../core/palettes'
-import { catalog, freshWidget, type Placed, type WidgetId } from '../overview/layout'
+import { starters, type Placed } from '../overview/layout'
 
 export const profileIds = ['games', 'stream', 'work', 'all'] as const
 export type ProfileId = (typeof profileIds)[number]
@@ -16,30 +16,24 @@ export interface Profile {
   modules: readonly ModuleId[]
   /** Couleurs proposées ; « hune » = noir et blanc */
   palette: PaletteId
-  /** Blocs de la vue d'ensemble, du premier au dernier */
-  widgets: readonly WidgetId[]
 }
 
 export const profiles: readonly Profile[] = [
   {
     id: 'games', label: 'Je joue', sub: 'Des parties fluides et le bon jeu pour ce soir',
     modules: ['tidy', 'care', 'security', 'modes', 'tools', 'gaming'], palette: 'amethyst',
-    widgets: ['glance', 'modes', 'gaming', 'todo', 'tidy', 'machines', 'disks', 'risk', 'savings', 'scam'],
   },
   {
     id: 'stream', label: 'Je stream', sub: 'Ton live, ton chat et tes clips au même endroit',
     modules: ['tidy', 'care', 'security', 'modes', 'tools', 'gaming', 'stream', 'editor'], palette: 'dusk',
-    widgets: ['glance', 'brief', 'live', 'todo', 'machines', 'modes', 'gaming', 'tidy', 'disks', 'savings', 'scam'],
   },
   {
     id: 'work', label: 'Je travaille', sub: 'Un PC rangé, des fichiers prêts et à l’abri',
     modules: ['tidy', 'care', 'security', 'home', 'modes', 'tools'], palette: 'ocean',
-    widgets: ['glance', 'brief', 'todo', 'backups', 'tidy', 'modes', 'disks', 'risk', 'savings', 'scam'],
   },
   {
     id: 'all', label: 'Un peu de tout', sub: 'Tout Hune, sans rien masquer',
     modules: moduleIds, palette: 'hune',
-    widgets: catalog.filter((w) => w.byDefault).map((w) => w.id),
   },
 ]
 
@@ -48,7 +42,7 @@ export const profileOf = (id: ProfileId): Profile => profiles.find((p) => p.id =
 /** Les modules à masquer pour ce choix */
 export const hiddenFor = (p: Profile): ModuleId[] => moduleIds.filter((id) => !p.modules.includes(id))
 
-export const layoutFor = (p: Profile): Placed[] => p.widgets.map(freshWidget)
+export const layoutFor = (p: Profile): Placed[] => starters[p.id].map((w) => ({ ...w }))
 
 // ── Réponse gardée dans le navigateur ──
 const KEY = 'hune-profile'

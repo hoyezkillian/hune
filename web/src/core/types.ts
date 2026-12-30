@@ -985,6 +985,8 @@ export interface ShortcutAction {
   keys: string
   /** Pourquoi Windows refuse ces touches */
   error: string
+  /** Un autre logiciel a déjà ces touches : les deux réagissent */
+  shared?: boolean
   /** Introuvable pour l'instant : OBS fermé ou scène supprimée */
   missing: boolean
 }

@@ -3,10 +3,10 @@ import { useEffect, useRef, useState } from 'react'
 import { HowTo } from '../../components/Help'
 import { Card } from '../../components/ui'
 import { useAction } from '../../components/useAction'
-import { installDeckPlugin, pauseShortcuts, saveShortcuts, useShortcuts } from '../../core/api'
+import { installDeckPlugin, pauseShortcuts, saveShortcuts, tapKey, useShortcuts } from '../../core/api'
 import { timeAgo } from '../../core/format'
 import type { ShortcutAction, ShortcutGroup, ShortcutsOverview } from '../../core/types'
-import { readKeys, showKeys, suggestKeys } from './keys'
+import { readKeys, rememberKey, showKeys, suggestKeys, warnKeys } from './keys'
 import { IconCross } from './sceneIcons'
 
 const groups: { id: ShortcutGroup; title: string }[] = [
@@ -50,7 +50,8 @@ function Keyboard({ data, reload }: { data: ShortcutsOverview; reload: () => voi
 
   return (
     <Card anchor="shortcuts" title="Raccourcis clavier" className="shortcuts">
-      <p>Garde les mains sur ton jeu : une touche change de scène ou coupe ton micro. Clique sur « Choisir », puis appuie sur les touches que tu veux.</p>
+      <p>Garde les mains sur ton jeu : une touche change de scène ou coupe ton micro. Clique sur « Choisir », puis appuie sur la touche que tu veux : F4, F12, une lettre… Elle ne servira plus qu’à ça tant que Hune est ouvert.</p>
+      <GKeys enabled={data.keyboard} />
       {!data.keyboard && <p className="notice small">Les raccourcis clavier marchent quand Hune est ouvert sur un PC Windows.</p>}
       {noScene && <p className="notice small">Ouvre OBS et branche-le dans Studio, onglet « Scènes OBS » : tes scènes et ton micro apparaîtront ici.</p>}
       {data.keyboard && Object.keys(ideas).length > 0 && (
@@ -80,16 +81,24 @@ function Keyboard({ data, reload }: { data: ShortcutsOverview; reload: () => voi
 export function ActionRow({ action: a, enabled, choosing, busy, onChoose, onCancel, onSave }: {
   action: ShortcutAction; enabled: boolean; choosing: boolean; busy: boolean; onChoose: () => void; onCancel: () => void; onSave: (keys: string) => void
 }) {
-  const note = a.error || (a.missing ? 'Introuvable : OBS est fermé, ou elle a été supprimée.' : hints[a.id])
+  const [risky, setRisky] = useState('') // touches gênantes, en attente d'un accord
+  const note = a.error || (a.shared ? 'Un autre logiciel se sert aussi de ces touches : les deux réagiront.' : '') || (a.missing ? 'Introuvable : OBS est fermé, ou elle a été supprimée.' : hints[a.id])
   return (
     <li>
       <div className="shortcut-name"><b>{a.label}</b>{note && <span className={`small ${a.error ? 'accent-text-warn' : 'muted'}`}>{note}</span>}</div>
-      {choosing ? <KeyCatcher label={a.label} onCancel={onCancel} onKeys={onSave} /> : (
-        <button type="button" className="shortcut-keys" disabled={!enabled || busy} onClick={onChoose} aria-label={a.keys ? `Changer les touches de ${a.label} : ${showKeys(a.keys).join(' ')}` : `Choisir les touches de ${a.label}`}>
+      {choosing ? <KeyCatcher label={a.label} onCancel={onCancel} onKeys={(keys) => { if (warnKeys(keys)) { setRisky(keys); onCancel() } else onSave(keys) }} /> : (
+        <button type="button" className="shortcut-keys" disabled={!enabled || busy} onClick={() => { setRisky(''); onChoose() }} aria-label={a.keys ? `Changer les touches de ${a.label} : ${showKeys(a.keys).join(' ')}` : `Choisir les touches de ${a.label}`}>
           {a.keys ? showKeys(a.keys).map((k) => <kbd key={k}>{k}</kbd>) : 'Choisir'}
         </button>
       )}
-      {a.keys && !choosing && <button type="button" className="icon-button" disabled={busy} title="Retirer ce raccourci" aria-label={`Retirer le raccourci de ${a.label}`} onClick={() => onSave('')}><IconCross /></button>}
+      {a.keys && !choosing && <button type="button" className="icon-button" disabled={busy} title="Retirer ce raccourci" aria-label={`Retirer le raccourci de ${a.label}`} onClick={() => { setRisky(''); onSave('') }}><IconCross /></button>}
+      {risky && !choosing && (
+        <div className="shortcut-risk" role="alert">
+          <p className="small"><b>{showKeys(risky).join(' + ')}</b> : {warnKeys(risky)}</p>
+          <button type="button" className="button button-sm" onClick={() => { setRisky(''); onSave(risky) }}>La prendre quand même</button>
+          <button type="button" className="button button-sm" onClick={() => { setRisky(''); onChoose() }}>En choisir une autre</button>
+        </div>
+      )}
     </li>
   )
 }
@@ -97,32 +106,87 @@ export function ActionRow({ action: a, enabled, choosing, busy, onChoose, onCanc
 /** Attend une combinaison. Les raccourcis déjà posés sont coupés pendant ce temps, pour pouvoir les réutiliser. */
 function KeyCatcher({ label, onKeys, onCancel }: { label: string; onKeys: (keys: string) => void; onCancel: () => void }) {
   const [bad, setBad] = useState(false)
+  const [quiet, setQuiet] = useState(false) // rien reçu : sans doute une touche G
   const done = useRef({ onKeys, onCancel })
   useEffect(() => { done.current = { onKeys, onCancel } })
 
   useEffect(() => {
     pauseShortcuts(true).catch(() => {})
     const stop = setTimeout(() => done.current.onCancel(), 18_000) // l'agent les remet après 20 s
+    const silent = setTimeout(() => setQuiet(true), 5000)
     function onKeyDown(e: KeyboardEvent) {
       e.preventDefault()
       e.stopPropagation()
       if (e.key === 'Escape') return done.current.onCancel()
       const keys = readKeys(e)
-      if (keys) done.current.onKeys(keys)
-      else if (keys === '') setBad(true)
+      if (keys) {
+        rememberKey(keys, e.key)
+        done.current.onKeys(keys)
+      } else if (keys === '') setBad(true)
     }
+    // Windows ne montre « Impr. écran » à la page qu'au moment où on la relâche.
+    const onKeyUp = (e: KeyboardEvent) => { if (e.keyCode === 44) onKeyDown(e) }
     window.addEventListener('keydown', onKeyDown, true)
+    window.addEventListener('keyup', onKeyUp, true)
     return () => {
       clearTimeout(stop)
+      clearTimeout(silent)
       window.removeEventListener('keydown', onKeyDown, true)
+      window.removeEventListener('keyup', onKeyUp, true)
       pauseShortcuts(false).catch(() => {})
     }
   }, [])
 
   return (
     <button type="button" className="shortcut-keys is-waiting" autoFocus aria-label={`Appuie sur les touches pour ${label}. Échap pour annuler.`} onClick={onCancel} onBlur={onCancel}>
-      {bad ? 'Pas cette touche, essaie autre chose' : 'Appuie sur tes touches…'}
+      {bad ? 'Pas cette touche, essaie autre chose' : quiet ? 'Rien reçu. Touche G ? Regarde l’aide en haut' : 'Appuie sur tes touches…'}
     </button>
+  )
+}
+
+const extra = Array.from({ length: 12 }, (_, i) => `F${i + 13}`)
+const TAP_DELAY = 5 // secondes, le temps de passer sur l'autre logiciel
+
+/** Touches G1, G2… : sans le logiciel du clavier, Windows ne les voit pas. On leur donne F13 à F24, une fois. */
+function GKeys({ enabled }: { enabled: boolean }) {
+  const [key, setKey] = useState('F13')
+  const [left, setLeft] = useState(0)
+  const tap = useAction(() => {})
+  function start() {
+    tap.clear()
+    let n = TAP_DELAY
+    setLeft(n)
+    const t = setInterval(() => {
+      setLeft(--n)
+      if (n > 0) return
+      clearInterval(t)
+      tap.run(() => tapKey(key), `${key} envoyée.`)
+    }, 1000)
+  }
+  return (
+    <div data-anchor="g-keys">
+      <HowTo title="Utiliser mes touches G1, G2, G3…">
+        <p>Windows ne voit pas ces touches tant que le logiciel de ton clavier ne leur a pas donné un nom. Donne-leur F13, F14, F15… : presque aucun jeu ne s’en sert. C’est à faire une seule fois.</p>
+        <p><b>Clavier Logitech</b>, dans G HUB :</p>
+        <ol>
+          <li>Clique sur ton clavier, puis sur <b>Affectations</b> (Assignments).</li>
+          <li>Dans <b>Touches</b> (Keys), cherche F13 et glisse-la sur G1. Fais pareil avec F14 sur G2, et ainsi de suite.</li>
+        </ol>
+        <p><b>Clavier Corsair</b>, dans iCUE :</p>
+        <ol>
+          <li>Clique sur ton clavier, puis sur <b>Affectations de touches</b> (Key Assignments), puis sur <b>+</b>.</li>
+          <li>Choisis le type <b>Frappe</b> (Keystroke), puis ta touche G1.</li>
+          <li>iCUE attend que tu appuies sur la touche à lui donner : Hune peut le faire pour toi, juste en dessous.</li>
+        </ol>
+        <p><b>Autre marque</b> : cherche « réaffecter une touche » dans son logiciel.</p>
+        <p>Ensuite, reviens ici, clique sur « Choisir » et appuie sur G1. Hune affichera F13 : c’est bien elle.</p>
+        <div className="g-tap">
+          <label>Touche à envoyer <select value={key} disabled={left > 0} onChange={(e) => { tap.clear(); setKey(e.target.value) }}>{extra.map((k) => <option key={k}>{k}</option>)}</select></label>
+          <button type="button" className="button button-sm" disabled={!enabled || left > 0 || tap.busy} onClick={start}>{left ? `Dans ${left} s : clique dans l’autre logiciel` : 'Appuyer pour moi dans 5 s'}</button>
+          {tap.msg && <span className={`small ${tap.msg.ok ? 'muted' : 'accent-text-warn'}`} role="status">{tap.msg.text}</span>}
+        </div>
+      </HowTo>
+    </div>
   )
 }
 

@@ -43,7 +43,7 @@ export const blockRules: Record<WidgetId, BlockRules> = {
   glance: {
     parts: [
       { id: 'urgent', label: 'Le plus urgent', on: true }, { id: 'disk', label: 'La place libre', on: true },
-      { id: 'memory', label: 'La mémoire', on: true }, { id: 'tiles', label: 'Les quatre pastilles', on: true },
+      { id: 'memory', label: 'La mémoire', on: true }, { id: 'tiles', label: 'Les quatre pastilles', on: false },
     ],
   },
   start: { parts: [{ id: 'hints', label: 'Les explications sous les noms', on: true }] },
