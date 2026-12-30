@@ -271,9 +271,9 @@ table.compact th, table.compact td { padding: 7px 10px 7px 0; }
 .ascii-backdrop + .page-head { min-height: 148px; }
 .ascii-backdrop pre { margin: 0; padding: 22px 200px 0 0; font: 11.5px/1.25 var(--ascii); text-align: left; float: right; }
 .ascii-backdrop .led { font-style: normal; animation: led var(--led-speed, 1.6s) steps(2, jump-none) infinite; }
-/* Le dessin se place entre la phrase et les réglages de la page, sans passer dessous ni dessus */
-:is([data-route="stream"], [data-route="setup"]) .ascii-backdrop pre { padding-right: 300px; }
-:is([data-route="security"], [data-route="home"]) .ascii-backdrop pre { padding-right: 350px; }
+/* Posé par AsciiBackdrop.tsx dans la place libre entre la phrase et les réglages de la page */
+.ascii-backdrop.is-placed { width: max-content; -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent 96%); mask-image: linear-gradient(to bottom, #000 30%, transparent 96%); }
+.ascii-backdrop.is-placed pre { padding-right: 0; }
 @keyframes led { 50% { opacity: .15; } }
 
 /* ================= Page d'accueil ================= */
