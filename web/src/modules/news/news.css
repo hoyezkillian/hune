@@ -1,5 +1,5 @@
 /* Panneau « Nouveautés » : accroché sous la barre du haut, à droite. Il hérite du --text-zoom de la barre. */
-.news { width: min(420px, calc(100% - 20px)); max-width: none; max-height: none; margin: calc(var(--bar-page) + 8px) 10px auto auto; padding: 0; border: 1px solid var(--rule); border-radius: 14px; background: var(--panel); color: var(--fg); box-shadow: 0 24px 60px rgb(0 0 0 / .35); overflow: hidden; }
+.news { width: min(420px, calc(100% - 20px)); max-width: none; max-height: none; margin: calc(var(--bar-page) + 8px) 10px auto auto; padding: 0; border: 1px solid var(--rule); border-radius: var(--r-l); background: var(--panel); color: var(--fg); box-shadow: 0 24px 60px rgb(0 0 0 / .35); overflow: hidden; }
 .news::backdrop { background: rgb(0 0 0 / .35); }
 .news-box { display: flex; flex-direction: column; max-height: calc(100dvh / var(--text-zoom, 1) - var(--bar-page) - 20px); }
 .news header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 12px 10px 20px; }
@@ -9,7 +9,7 @@
 .news ul { display: grid; gap: 8px; margin: 0; padding: 0 0 0 18px; font-size: 14px; line-height: 1.5; }
 .news li::marker { color: var(--dim); }
 
-.news-next { display: grid; gap: 14px; margin-bottom: 10px; padding: 16px; border: 1px solid var(--dim); border-radius: 12px; }
+.news-next { display: grid; gap: 14px; margin-bottom: 10px; padding: 16px; border: 1px solid var(--dim); border-radius: var(--r-m); }
 .news-next h3 { margin: 0; font-size: 16px; }
 .news-next .button { justify-content: center; }
 .news-state { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; margin-bottom: 8px; color: var(--dim); font-size: 14px; }

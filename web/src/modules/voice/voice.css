@@ -1,5 +1,5 @@
 /* ── Le micro de l'Assistant ── */
-.assistant-mic { display: grid; flex: none; place-items: center; width: 40px; height: 40px; margin-right: -4px; border: 0; border-radius: 12px; background: none; color: var(--dim); cursor: pointer; transition: background .15s, color .15s; }
+.assistant-mic { display: grid; flex: none; place-items: center; width: 40px; height: 40px; margin-right: -4px; border: 0; border-radius: var(--r-m); background: none; color: var(--dim); cursor: pointer; transition: background .15s, color .15s; }
 .assistant-mic:hover:not(:disabled) { background: var(--panel-2); color: var(--fg); }
 .assistant-mic:disabled { opacity: .45; cursor: default; }
 .assistant-mic svg { width: 20px; height: 20px; }
@@ -35,7 +35,7 @@
 .panel-voice + * { border-top: 1px solid var(--rule); }
 .panel-hearing { display: flex; align-items: center; gap: 12px; }
 .panel .panel-me { color: var(--dim); overflow-wrap: anywhere; }
-.panel-ask { margin-top: 10px; padding: 12px; border: 1px solid var(--rule); border-radius: 10px; background: var(--panel); }
+.panel-ask { margin-top: 10px; padding: 12px; border: 1px solid var(--rule); border-radius: var(--r-m); background: var(--panel); }
 .panel-ask.ask-panel { max-height: none; overflow: visible; }
 .panel-ask h3 { margin: 0 0 6px; font-size: 15px; }
 .panel-ask .row-buttons { justify-content: flex-end; margin-top: 12px; }

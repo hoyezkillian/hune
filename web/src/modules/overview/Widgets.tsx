@@ -133,7 +133,7 @@ export function TodoWidget({ todo: found }: { todo: Attention[] }) {
   // Mémoire pleine : on propose de fermer le plus gourmand des programmes qui peuvent l'être.
   const actionOf = (t: Attention) => t.action ?? (state && t.heavy?.map((p) => closeAction(state, p.name)).find(Boolean))
   return (
-    <Card title="À traiter" action={more > 0 && <button type="button" className="linkbtn" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Réduire la liste' : `Voir les ${todo.length}`}</button>} flush>
+    <Card title="À traiter" anchor="todo" action={more > 0 && <button type="button" className="linkbtn" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Réduire la liste' : `Voir les ${todo.length}`}</button>} flush>
       {todo.length === 0 && found.length > 0 ? <p className="empty muted">Rien dans les sujets choisis pour ce bloc.</p> : todo.length === 0 ? (
         <EmptyArt art={'  \\o/\n   |\n  / \\'} text="Rien à faire, tout est en ordre." />
       ) : (

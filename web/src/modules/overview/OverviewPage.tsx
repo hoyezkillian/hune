@@ -1,11 +1,9 @@
-import { mark } from '../../core/format'
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { AgentError } from '../../components/AgentStatus'
-import { AsciiBackdrop } from '../../components/AsciiBackdrop'
 import { CardLook } from '../../components/cardLook'
 import { IconPencil } from '../../components/icons'
-import { PageHero, StatusDot } from '../../components/ui'
 import { useHome, useModes, useSecurity, useSystem, useTwitch, useUpdate } from '../../core/api'
+import { goTo } from '../../core/goto'
 import { ActionsProvider } from '../actions/ActionsProvider'
 import { BriefCard } from '../brief/BriefCard'
 import { modeInfo } from '../modes/modes'
@@ -20,13 +18,14 @@ import { BlockContext, blockView } from './blockContext'
 import { BlockSettings, type PickItem } from './BlockSettings'
 import { CustomizeBar } from './CustomizeBar'
 import { GettingStarted } from './GettingStarted'
+import { GlanceWidget } from './GlanceWidget'
 import { catalog, loadBoard, onLayoutApplied, resizeWidget, saveBoard, toggleWidget, type Board, type Placed, type WidgetId } from './layout'
-import { networkArt } from './networkArt'
 import { ClockWidget, LinksWidget, NoteWidget } from './ownBlocks'
 import { shortcuts } from './shortcuts'
 import { useWidgetDrag } from './useWidgetDrag'
 import { useWidgetResize } from './useWidgetResize'
 import { WidgetCorner, WidgetHandle } from './WidgetHandle'
+import { WelcomeBanner } from './WelcomeBanner'
 import { AlertsWidget, BackupsWidget, DisksWidget, GamingWidget, LiveWidget, MachinesWidget, readDisks, RiskWidget, ShortcutsWidget, TodoWidget } from './Widgets'
 
 /** Sujets de « À traiter » (topicOf, attention.ts) */
@@ -82,6 +81,7 @@ export function OverviewPage() {
   }
 
   const render: Record<WidgetId, () => ReactNode> = {
+    glance: () => <GlanceWidget machines={machines} metrics={metrics} reports={reportList} todo={todo} twitch={twitch.data} now={now} />,
     start: () => <GettingStarted onHide={() => place(toggleWidget(layout, 'start'))} />,
     brief: () => <BriefCard />,
     tidy: () => <TidyWidget />,
@@ -126,23 +126,15 @@ export function OverviewPage() {
 
   return (
     <ActionsProvider onDone={home.reload}>
-      <AsciiBackdrop art={networkArt} />
-      <PageHero
-        title="Vue d’ensemble"
-        intro="Un coup d’œil, et tu sais où tu en es."
-        aside={
-          <>
-            <span className={`pill ${problems ? 'is-critical' : ''}`}>
-              <StatusDot status={problems ? 'critical' : 'ok'} />
-              {problems ? `${problems} point${mark(problems)} à vérifier` : 'Tout va bien'}
-            </span>
-            {!editing && (
-              <button type="button" className="button button-sm" data-opens="customize" onClick={() => setBefore(board)}>
-                <IconPencil /> Personnaliser
-              </button>
-            )}
-          </>
-        }
+      <WelcomeBanner
+        name={twitch.data?.user?.displayName}
+        problems={problems}
+        onShow={layout.some((w) => w.id === 'todo') ? () => goTo('overview', ['todo']) : undefined}
+        aside={!editing && (
+          <button type="button" className="button" data-opens="customize" onClick={() => setBefore(board)}>
+            <IconPencil /> Personnaliser
+          </button>
+        )}
       />
       <AgentError error={error} />
       {editing && (

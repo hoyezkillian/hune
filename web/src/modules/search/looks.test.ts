@@ -90,6 +90,8 @@ describe('l’allure de Hune', () => {
     expect(shown).toBeTruthy()
     expect(after('mets le bloc pense-bête en premier')?.board.widgets[0].id).toBe('note')
     expect(has(after('enlève le bloc alertes'), 'alerts')).toBeFalsy()
+    expect(has(after('enlève les jauges de la vue d’ensemble'), 'glance')).toBeFalsy()
+    expect(has(after('hide the at a glance block'), 'glance')).toBeFalsy()
   })
 
   it('revient en arrière et change de langue', () => {

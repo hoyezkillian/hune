@@ -14,7 +14,7 @@
 .sidebar { position: sticky; top: var(--bar); display: flex; flex-direction: column; gap: 8px; height: calc(100vh - var(--bar)); padding: 14px 14px 10px; border-right: 1px solid var(--rule); background: var(--panel); }
 .sidebar > * { flex: none; }
 .sidebar ul { display: grid; gap: var(--row-gap); margin: 0; padding: 0; list-style: none; }
-.sidebar nav a { display: flex; align-items: center; gap: 12px; width: 100%; padding: var(--row-pad) 10px var(--row-pad) 8px; border-radius: 10px; color: var(--fg); text-decoration: none; }
+.sidebar nav a { display: flex; align-items: center; gap: 12px; width: 100%; padding: var(--row-pad) 10px var(--row-pad) 8px; border-radius: var(--r-m); color: var(--fg); text-decoration: none; }
 .sidebar nav a:hover { background: color-mix(in srgb, var(--panel-2) 60%, transparent); }
 .sidebar nav a:hover .nav-icon { border-color: var(--dim); color: var(--fg); }
 .sidebar nav a[aria-current="page"] { background: var(--panel-2); }
@@ -25,7 +25,7 @@
 
 /* Groupes : un titre discret et du vide autour, sans cadre. Fermé, un groupe montre ses icônes. */
 .side-family { margin-top: var(--group-gap); }
-.side-family > button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; margin-bottom: 4px; padding: 5px 10px 5px 8px; border: 0; border-radius: 8px; background: none; color: var(--dim); font: 600 12.5px var(--sans); text-align: left; cursor: pointer; }
+.side-family > button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; margin-bottom: 4px; padding: 5px 10px 5px 8px; border: 0; border-radius: var(--r-s); background: none; color: var(--dim); font: 600 12.5px var(--sans); text-align: left; cursor: pointer; }
 .side-family > button:hover { color: var(--fg); }
 .side-family > button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-family > button svg { flex: none; width: 15px; height: 15px; transition: transform .15s; }
@@ -69,7 +69,7 @@
   /* le nom s'affiche déjà à côté de la bande (.menu-tip) : le bouton ne se déplie pas */
   :root[data-menu="off"] .side-edit { grid-template-columns: auto 0fr; justify-content: center; align-self: center; width: 46px; padding-inline: 0; }
   :root[data-menu="off"] .app-inner { width: min(100% - 48px, 1232px); }
-  .sidebar > .menu-tip { position: fixed; left: calc(var(--side) + 6px); z-index: 60; display: block; width: max-content; padding: 5px 10px; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel-2); color: var(--fg); font: 600 13px var(--sans); transform: translateY(-50%); pointer-events: none; zoom: 1; }
+  .sidebar > .menu-tip { position: fixed; left: calc(var(--side) + 6px); z-index: 60; display: block; width: max-content; padding: 5px 10px; border: 1px solid var(--rule); border-radius: var(--r-s); background: var(--panel-2); color: var(--fg); font: 600 13px var(--sans); transform: translateY(-50%); pointer-events: none; zoom: 1; }
 }
 /* ── Téléphone : une rangée d'icônes sous la barre du haut ── */
 @media (max-width: 760px) {
@@ -88,7 +88,7 @@
 
 /* ── Personnaliser le menu ── */
 .menu-edit > ul { display: flex; flex-direction: column; gap: 4px; }
-.menu-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 3px 4px 3px 0; border: 1px solid transparent; border-radius: 10px; }
+.menu-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 3px 4px 3px 0; border: 1px solid transparent; border-radius: var(--r-m); }
 .menu-row:is(:hover, :focus-within) { border-color: var(--rule); }
 .menu-row-family { margin-top: 12px; }
 .menu-row-family:first-child { margin-top: 0; }
@@ -96,25 +96,25 @@
 .menu-row .icon-button { width: 30px; height: 30px; }
 .menu-row .nav-icon { padding: 0; cursor: pointer; }
 .menu-row .nav-icon:is(:hover, [aria-expanded="true"]) { border-color: var(--dim); color: var(--fg); }
-.menu-row input { flex: 1 1 0; min-width: 0; height: 32px; padding: 0 8px; border: 1px solid transparent; border-radius: 7px; background: none; color: var(--fg); font: 550 14.5px var(--sans); text-overflow: ellipsis; }
+.menu-row input { flex: 1 1 0; min-width: 0; height: 32px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--r-s); background: none; color: var(--fg); font: 550 14.5px var(--sans); text-overflow: ellipsis; }
 .menu-row input:hover { border-color: var(--rule); }
 .menu-row input:focus { border-color: var(--dim); outline: 0; background: var(--bg); }
 .menu-row-family input { font-weight: 650; font-size: 13px; }
 .menu-row.is-off > :is(.nav-icon, input) { opacity: .4; }
 .menu-row.is-dragged { border: 1px dashed var(--dim); }
 .menu-row.is-dragged > * { visibility: hidden; }
-.menu-grip { display: grid; place-items: center; width: 24px; height: 34px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--dim); cursor: grab; touch-action: none; }
+.menu-grip { display: grid; place-items: center; width: 24px; height: 34px; padding: 0; border: 0; border-radius: var(--r-s); background: none; color: var(--dim); cursor: grab; touch-action: none; }
 .menu-grip:hover { color: var(--fg); }
 .menu-ghost { position: fixed; top: 0; left: 0; z-index: 90; margin: 0; list-style: none; border-color: var(--dim); background: var(--panel); box-shadow: 0 14px 34px rgb(0 0 0 / .35); pointer-events: none; }
 .menu-icons { display: grid; flex: 1 0 100%; grid-template-columns: repeat(auto-fill, minmax(32px, 1fr)); gap: 4px; padding: 6px 4px 8px 28px; }
-.menu-icons button:not(.linklike) { display: grid; place-items: center; height: 32px; padding: 0; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--dim); cursor: pointer; }
+.menu-icons button:not(.linklike) { display: grid; place-items: center; height: 32px; padding: 0; border: 1px solid transparent; border-radius: var(--r-s); background: none; color: var(--dim); cursor: pointer; }
 .menu-icons button:not(.linklike):is(:hover, [aria-pressed="true"]) { border-color: var(--dim); color: var(--fg); }
 .menu-icons svg { width: 18px; height: 18px; }
 .menu-icons .linklike { grid-column: 1 / -1; justify-self: start; padding: 4px; font-size: 12.5px; }
-.menu-add { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 38px; margin-top: 14px; border: 1px dashed var(--dim); border-radius: 10px; background: none; color: var(--fg); font: 500 13.5px var(--sans); cursor: pointer; }
+.menu-add { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 38px; margin-top: 14px; border: 1px dashed var(--dim); border-radius: var(--r-m); background: none; color: var(--fg); font: 500 13.5px var(--sans); cursor: pointer; }
 .menu-add:hover { border-style: solid; }
 
-.menu-options { padding: 18px; border: 1px solid var(--rule); border-radius: 14px; background: var(--panel); color: var(--fg); }
+.menu-options { padding: 18px; border: 1px solid var(--rule); border-radius: var(--r-l); background: var(--panel); color: var(--fg); }
 .menu-options h2 { margin-bottom: 6px; font-size: 17px; }
 .menu-options h2:focus { outline: 0; }
 .menu-options > p { margin-bottom: 14px; }

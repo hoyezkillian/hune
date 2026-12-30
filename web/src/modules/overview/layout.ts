@@ -6,7 +6,7 @@
 import { parseOptions, type AllOptions } from './blockOptions'
 
 export type WidgetId =
-  | 'start' | 'brief' | 'machines' | 'risk' | 'disks' | 'alerts' | 'todo'
+  | 'glance' | 'start' | 'brief' | 'machines' | 'risk' | 'disks' | 'alerts' | 'todo'
   | 'tidy' | 'modes' | 'scam' | 'live' | 'gaming' | 'backups' | 'shortcuts' | 'savings'
   | 'clock' | 'note' | 'links' | 'reminders'
 
@@ -27,7 +27,8 @@ export interface WidgetInfo {
 }
 
 export const catalog: WidgetInfo[] = [
-  { id: 'start', name: 'Par où commencer', hint: 'Tout ce que Hune peut faire pour toi.', w: MAX_W, byDefault: true },
+  { id: 'glance', name: 'En un coup d’œil', hint: 'Le plus urgent, ta place libre et ta mémoire en jauges.', w: MAX_W, byDefault: true },
+  { id: 'start', name: 'Par où commencer', hint: 'Tout ce que Hune peut faire pour toi.', w: MAX_W, byDefault: false },
   { id: 'brief', name: 'Brief du matin', hint: 'Ta journée en quelques lignes : sécurité, PC, lives et jeux.', w: 2, byDefault: true },
   { id: 'todo', name: 'À traiter', hint: 'Ce qui demande ton attention, tous modules confondus.', w: 1, byDefault: true },
   { id: 'alerts', name: 'Alertes récentes', hint: 'Les derniers événements de sécurité.', w: 1, byDefault: true },
@@ -75,7 +76,7 @@ const OLD_DEFAULT = 'start,brief,tidy,modes,savings,machines,risk,disks,alerts,t
 const whole = (v: unknown, max: number, fallback: number) =>
   typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= max ? v : fallback
 
-export const writeBoard = (board: Board) => JSON.stringify({ version: 3, ...board })
+export const writeBoard = (board: Board) => JSON.stringify({ version: 4, ...board })
 
 /** Écrit un simple rangement, sans autre réglage. */
 export const writeLayout = (widgets: Placed[]) => writeBoard({ ...defaultBoard(), widgets })
@@ -83,6 +84,7 @@ export const writeLayout = (widgets: Placed[]) => writeBoard({ ...defaultBoard()
 /**
  * Relit la page enregistrée ; tout ce qui est inconnu ou en double est ignoré.
  * Les versions 1 (simple liste) et 2 n'avaient que deux tailles : « half » et « full ».
+ * Avant la 4, « En un coup d'œil » n'existait pas : il prend la place du guide, qui était là d'office.
  */
 export function parseBoard(raw: string | null): Board {
   const fallback = defaultBoard()
@@ -106,6 +108,10 @@ export function parseBoard(raw: string | null): Board {
       widgets.push({ id: fresh.id, w: whole(w, MAX_W, width), h: whole(h, MAX_H, 1) })
     }
     if (old && widgets.map((x) => x.id).join() === OLD_DEFAULT) return fallback
+    if (widgets.length > 0 && !(Number(saved.version) >= 4)) {
+      const guide = widgets.findIndex((x) => x.id === 'start')
+      widgets.splice(Math.max(0, guide), guide < 0 ? 0 : 1, freshWidget('glance'))
+    }
     return {
       widgets,
       options: parseOptions(saved.options, known),

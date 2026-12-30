@@ -1,6 +1,6 @@
 /* Petites scènes animées de la visite et de la première question (SVG, donc jamais décalées
    d'un PC à l'autre). Seuls `transform` et `opacity` bougent : léger, même sur un PC modeste. */
-.scene { display: block; width: 100%; height: auto; border-radius: 9px; background: var(--panel-2); color: var(--fg); animation: scene-in .3s ease-out; }
+.scene { display: block; width: 100%; height: auto; border-radius: var(--r-m); background: var(--panel-2); color: var(--fg); animation: scene-in .3s ease-out; }
 .scene :is(g, rect, path, circle, text) { transition: transform .5s ease, opacity .35s ease, fill .25s, stroke .25s; }
 .scene text { fill: var(--fg); font: 500 11.5px var(--sans); }
 .scene .s-dim { fill: var(--dim); }

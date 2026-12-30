@@ -1,0 +1,53 @@
+/* Haut de la vue d'ensemble (WelcomeBanner.tsx) et « En un coup d'œil » (GlanceWidget.tsx). */
+.app .greet { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 24px 40px; min-height: 236px; margin-bottom: 20px; padding: 32px 40px; overflow: hidden; border-radius: 34px 34px 64px 34px; background: var(--panel); box-shadow: var(--lift); container: greet / inline-size; }
+.greet > :not(.greet-sea) { position: relative; z-index: 1; }
+.greet h1 { font-size: 42px; }
+.app .greet .page-intro { margin: 12px 0 0; font-size: 17px; }
+.greet-text { flex: 0 1 auto; min-width: 0; }
+.greet-acts { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
+.greet-acts .button { min-height: 42px; padding-inline: 20px; font-size: 14.5px; }
+.greet-acts svg { width: 15px; height: 15px; }
+.greet-now { display: grid; flex: none; justify-items: end; gap: 4px; margin: 0; align-self: flex-start; color: var(--dim); font-size: 15px; }
+.greet-now .clock { font-size: 54px; line-height: 1; }
+/* La mer s'efface vers la gauche : jamais sous la phrase ni sous les boutons */
+.greet-sea { position: absolute; inset: 0 0 0 auto; width: 54%; -webkit-mask-image: linear-gradient(to right, transparent, #000 34%); mask-image: linear-gradient(to right, transparent, #000 34%); }
+.greet-sea .lookout { width: 100%; height: 100%; margin: 0; }
+.greet-sea .lookout svg { left: 44%; }
+.greet-sea .lookout-eyes rect { fill: var(--panel); }
+
+.glance { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); min-width: 0; }
+.glance-first { display: flex; flex-direction: column; grid-column: span 2; align-items: flex-start; gap: 6px; padding: 24px 28px; border-radius: var(--radius); background: var(--fg); color: var(--bg); box-shadow: var(--lift); }
+.glance-first > span { font-size: 14px; opacity: .8; }
+.glance-first > b { font-size: 24px; line-height: 1.2; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.app .glance-first .button:not(.button-primary) { margin-top: auto; border-color: transparent; background: var(--bg); color: var(--fg); box-shadow: none; }
+.ring-card { display: grid; place-items: center; align-content: center; gap: 10px; padding: 18px 12px; font-size: 14px; text-align: center; text-decoration: none; }
+.gauge-ring { display: grid; place-items: center; width: 132px; height: 132px; border-radius: 50%; background: radial-gradient(closest-side, var(--panel) 78%, transparent 79%), conic-gradient(var(--tone, var(--fg)) var(--v), var(--panel-2) 0); }
+.gauge-ring.is-warning { --tone: var(--warn); }
+.gauge-ring.is-critical { --tone: var(--crit); }
+.gauge-ring b { font-size: 22px; letter-spacing: -.03em; }
+.glance-tiles { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); }
+.glance-tile { display: flex; flex-direction: row; align-items: center; gap: 14px; padding: 16px 18px; text-decoration: none; }
+.glance-tile-icon { display: grid; flex: none; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--panel-2); box-shadow: var(--lift-s); }
+.glance-tile-icon svg { width: 21px; height: 21px; }
+.glance-tile-text { display: grid; min-width: 0; color: var(--dim); font-size: 13px; line-height: 1.35; }
+.glance-tile-text b { color: var(--fg); font-size: 19px; letter-spacing: -.02em; line-height: 1.2; }
+:is(.ring-card, .glance-tile):hover :is(.gauge-ring b, .glance-tile-text b) { text-decoration: underline; text-underline-offset: 3px; }
+@container block (max-width: 900px) { .glance-tiles { grid-template-columns: 1fr 1fr; } }
+@container block (max-width: 560px) {
+  .glance-first { grid-column: 1 / -1; min-height: 150px; }
+  .ring-card { grid-column: span 2; }
+  .gauge-ring { width: 112px; height: 112px; }
+  .glance-tile { flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; }
+}
+
+/* Selon la place de la bannière, pas de l'écran : le menu et le texte « grand » en prennent. */
+@container greet (max-width: 900px) { .greet-now { display: none; } .greet-sea .lookout svg { left: 66%; } }
+@media (max-width: 760px) {
+  .app .greet { align-items: flex-start; min-height: 330px; padding: 24px 22px; border-radius: 26px 26px 46px 26px; }
+  .greet h1 { font-size: 32px; }
+  .greet-now { display: none; }
+  .greet-acts { gap: 9px; margin-top: 18px; }
+  .greet-acts .button { padding-inline: 15px; font-size: 14px; }
+  .greet-sea { inset: auto 0 0; width: 100%; height: 130px; -webkit-mask-image: none; mask-image: none; }
+  .greet-sea .lookout svg { left: 74%; }
+}

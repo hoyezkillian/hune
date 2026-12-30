@@ -9,8 +9,8 @@ import { Choice, Row } from './fields'
 const tiles: { id: PaletteId; label: string }[] = [{ id: 'hune', label: 'Noir et blanc' }, ...palettes, { id: 'custom', label: 'Mes couleurs' }]
 // Le noir et blanc, redit ici : son aperçu doit rester juste quand un autre thème est affiché.
 const plain = {
-  dark: { '--bg': '#0b0b0a', '--panel': '#161615', '--fg': '#ecebe4', '--dim': '#a3a29a', '--rule': '#30302d' },
-  light: { '--bg': '#f4f3ee', '--panel': '#fbfaf6', '--fg': '#151514', '--dim': '#5a5a54', '--rule': '#dad9d1' },
+  dark: { '--bg': '#121211', '--panel': '#1d1d1c', '--fg': '#ecebe4', '--dim': '#a9a8a0', '--rule': '#363633' },
+  light: { '--bg': '#ebe9e2', '--panel': '#fbfaf6', '--fg': '#151514', '--dim': '#5a5a54', '--rule': '#dad9d1' },
 }
 
 export function ColorsCard() {

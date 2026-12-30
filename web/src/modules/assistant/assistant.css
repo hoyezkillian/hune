@@ -55,7 +55,7 @@
 .assistant-hune .md > :last-child { margin-bottom: 0; }
 .assistant-hune .md p + p { margin-top: 10px; }
 .assistant-offers { display: grid; gap: 6px; width: min(100%, 440px); margin: 0; padding: 0; list-style: none; }
-.assistant-offers button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px 8px 8px; border: 1px solid var(--rule); border-radius: 11px; background: color-mix(in srgb, var(--panel) 86%, transparent); color: var(--fg); font: 15px var(--sans); text-align: left; cursor: pointer; }
+.assistant-offers button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px 8px 8px; border: 1px solid var(--rule); border-radius: var(--r-m); background: color-mix(in srgb, var(--panel) 86%, transparent); color: var(--fg); font: 15px var(--sans); text-align: left; cursor: pointer; }
 .assistant-offers button:hover { border-color: var(--dim); }
 .assistant-offers button:hover .nav-icon { border-color: var(--fg); background: var(--fg); color: var(--bg); }
 .assistant-wait { display: flex; align-items: baseline; gap: 4px; color: var(--dim); }
@@ -67,11 +67,11 @@
 
 /* ── Le champ ── */
 .assistant-ask { flex: none; display: grid; gap: 14px; }
-.assistant-field { display: flex; align-items: flex-end; gap: 8px; padding: 7px 7px 7px 18px; border: 1px solid var(--rule); border-radius: 18px; background: var(--panel); transition: border-color .15s; }
+.assistant-field { display: flex; align-items: flex-end; gap: 8px; padding: 7px 7px 7px 18px; border: 1px solid var(--rule); border-radius: var(--r-l); background: var(--panel); transition: border-color .15s; }
 .assistant-field:focus-within { border-color: var(--dim); }
 .assistant-field textarea { flex: 1; box-sizing: border-box; min-width: 0; min-height: 40px; max-height: 160px; padding: 9px 0; border: 0; outline: 0; background: none; color: var(--fg); font: 16px/1.4 var(--sans); resize: none; }
 .assistant-field textarea::placeholder { color: var(--dim); opacity: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.assistant-send { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 12px; background: var(--fg); color: var(--bg); cursor: pointer; transition: opacity .15s; }
+.assistant-send { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border: 0; border-radius: var(--r-m); background: var(--fg); color: var(--bg); cursor: pointer; transition: opacity .15s; }
 .assistant-send:disabled { opacity: .3; cursor: default; }
 .assistant-send svg { width: 19px; height: 19px; }
 .assistant-examples { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -15,14 +15,14 @@
 .live-plan-scenes li > button:first-child { display: grid; gap: 5px; width: 100%; padding: 0; border: 0; background: none; color: var(--dim); font: 500 13.5px var(--sans); text-align: left; cursor: pointer; }
 .live-plan-scenes li > button:first-child > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .live-plan-scenes li.is-on > button:first-child { color: var(--fg); }
-.live-plan-shot { display: block; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel-2); }
+.live-plan-shot { display: block; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--rule); border-radius: var(--r-s); background: var(--panel-2); }
 .live-plan-shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .live-plan-scenes li > button:hover .live-plan-shot { border-color: var(--dim); }
 .live-plan-scenes li.is-on .live-plan-shot { border-color: var(--fg); box-shadow: 0 0 0 1px var(--fg); }
 .live-plan-scenes .linkbtn { justify-self: start; }
 
 /* L'étoile d'une scène favorite, ici et dans Scènes OBS */
-.scene-star { position: absolute; top: 5px; left: 5px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: rgba(0,0,0,.7); color: #fff; cursor: pointer; }
+.scene-star { position: absolute; top: 5px; left: 5px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 9px; background: rgba(0,0,0,.7); color: #fff; cursor: pointer; }
 .scene-star svg { width: 15px; height: 15px; }
 .scene-star.is-on svg { fill: currentColor; }
 .scene-star:hover { background: #000; }
@@ -30,7 +30,7 @@
 
 /* Plusieurs demandes sur la même carte */
 .ask-chain { display: grid; gap: 12px; margin: 0 0 14px; padding: 0; list-style: none; }
-.ask-chain > li { min-width: 0; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 11px; }
+.ask-chain > li { min-width: 0; padding: 12px 14px; border: 1px solid var(--rule); border-radius: var(--r-m); }
 .ask-chain > li > .check { font-weight: 600; }
 .ask-chain > li > .check + * { margin-top: 10px; }
 .ask-chain > li > :last-child { margin-bottom: 0; }

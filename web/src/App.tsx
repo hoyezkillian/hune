@@ -27,6 +27,7 @@ import { FirstRun } from './modules/setup/FirstRun'
 import { SearchDialog } from './modules/search/SearchDialog'
 import { TopBar } from './components/TopBar'
 import { Splash } from './components/Splash'
+import './soft.css' // en dernier : il habille tout ce qui précède
 
 export type Route = 'landing' | 'overview' | 'assistant' | 'security' | 'home' | 'tidy' | 'care' | 'stream' | 'gaming' | 'editor' | 'modes' | 'tools' | 'setup' | 'settings'
 const routes: Route[] = ['overview', 'assistant', 'security', 'home', 'tidy', 'care', 'stream', 'gaming', 'editor', 'modes', 'tools', 'setup', 'settings']

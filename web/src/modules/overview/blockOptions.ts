@@ -40,6 +40,12 @@ export const tints: readonly { value: Tint; text: string }[] = [
 export const countChoices: readonly number[] = [3, 5, 8, 99]
 
 export const blockRules: Record<WidgetId, BlockRules> = {
+  glance: {
+    parts: [
+      { id: 'urgent', label: 'Le plus urgent', on: true }, { id: 'disk', label: 'La place libre', on: true },
+      { id: 'memory', label: 'La mémoire', on: true }, { id: 'tiles', label: 'Les quatre pastilles', on: true },
+    ],
+  },
   start: { parts: [{ id: 'hints', label: 'Les explications sous les noms', on: true }] },
   brief: { title: true, parts: [{ id: 'details', label: 'Le résumé entier (sinon, une phrase)', on: true }] },
   todo: { title: true, count: true, pick: 'Sujets à montrer', parts: [{ id: 'where', label: 'La machine ou le module concerné', on: true }] },
