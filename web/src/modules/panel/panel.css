@@ -54,6 +54,11 @@
 .is-placing { container-type: inline-size; }
 @container (max-width: 330px) { .panel-placing { padding: 4px; } .panel-placing > span { display: none; } }
 
+/* Le nombre de spectateurs, en bas à droite. Le chat lui laisse une ligne : il ne cache aucun message. */
+.panel .panel-count { position: absolute; z-index: 3; right: 8px; bottom: 8px; margin: 0; padding: 2px 10px; border-radius: 999px; background: var(--panel); font-size: 13px; line-height: 1.55; }
+.has-count .panel-duo.is-chat, .has-count .is-both > .duo-chat:last-child { padding-bottom: 38px; }
+.has-count .panel-placing { top: 10px; bottom: auto; }
+
 /* Personnaliser */
 .look-form { display: grid; gap: 14px; }
 .look-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }

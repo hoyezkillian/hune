@@ -44,9 +44,12 @@ export function Panel(props: Props) {
 
 /** Le chat seul, dans sa propre fenêtre */
 export function ChatPanel(props: Props) {
+  const { data: now } = usePanelNow(false)
+  const corner = cornerOf(props, now?.stats.viewers)
   return (
-    <Frame {...props} className="is-kept" fill={isLive}>
+    <Frame {...props} className={`is-kept ${corner ? 'has-count' : ''}`} fill={isLive}>
       <div className="panel-duo is-chat"><ChatLog /></div>
+      {corner}
       {props.state === 'arrange' && <Placing tell={props.tell} />}
     </Frame>
   )
@@ -128,13 +131,17 @@ function Kept({ voice, ...props }: Props & { settings: PanelSettings; voice: Rea
   const { chat } = useChat()
   const showChat = s.keepChat && !!chat?.channel && !(s.layout === 'split' && s.cam)
   const live = s.cam || showChat
+  const split = s.layout === 'split' && s.cam && s.keepChat && !!chat?.channel // le chat, à part, porte le nombre
+  const corner = live && !split ? cornerOf(props, now?.stats.viewers) : null
+  const alone = !live && s.viewers && now ? now.stats.viewers : null
   return (
-    <Frame {...props} className="is-kept" fill={sized && live}>
+    <Frame {...props} className={`is-kept ${corner ? 'has-count' : ''}`} fill={sized && live}>
       {voice}
       {now && s.stats.length > 0 && <Stats s={now.stats} show={s.stats} />}
-      {now && s.viewers && <Watching count={now.stats.viewers} />}
-      {(!live && (!now || (s.stats.length === 0 && !(s.viewers && now.stats.viewers !== null)))) && <p className="panel-note muted">Hune</p>}
+      <Watching count={alone} />
+      {(!live && alone === null && (!now || s.stats.length === 0)) && <p className="panel-note muted">Hune</p>}
       {live && <Duo settings={s} cam={s.cam} chat={showChat} pull={state === 'arrange'} onSettings={props.onSettings} />}
+      {corner}
       {state === 'arrange' && <Placing tell={props.tell} />}
     </Frame>
   )
@@ -166,6 +173,12 @@ function Stats({ s, show = ['fps', 'cpu', 'gpu', 'ram'] }: { s: PanelStats; show
 /** Combien de personnes regardent le live. Hors live, la ligne disparaît. */
 function Watching({ count }: { count: number | null }) {
   return count === null ? null : <p className="panel-watching"><Viewers count={count} /></p>
+}
+
+/** Le nombre en bas à droite de la vignette. Hors live, il ne se montre que pendant qu'on la place. */
+function cornerOf({ settings, state }: Props, count: number | null | undefined) {
+  if (!settings?.viewers || count === undefined || (count === null && state !== 'arrange')) return null
+  return <p className="panel-count">{count === null ? 'hors live' : <Viewers count={count} />}</p>
 }
 
 /** Scènes, sons et live d'OBS : les mêmes actions que les raccourcis clavier. */
